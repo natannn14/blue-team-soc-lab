@@ -1,35 +1,41 @@
-# Blue Team SOC Lab — SIEM, Network Analysis, Vulnerability Management & Hardening
+# Blue Team SOC Lab — Hardening, Vulnerability Management, Network Analysis & SIEM
 
-Hands-on lab designed to simulate **Tier 1 SOC / Blue Team** workflows, covering telemetry collection, alert triage mapped to **MITRE ATT&CK**, network packet inspection, vulnerability lifecycle management (**CVE/CVSS**), and automated Linux hardening (**CIS Controls**).
+Hands-on lab designed to simulate **Tier 1 SOC / Blue Team** workflows, covering automated Linux hardening (**CIS Controls**), vulnerability lifecycle management (**CVE/CVSS**), incident response documentation (**NIST SP 800-61**), network packet inspection, and SIEM alert triage mapped to **MITRE ATT&CK**.
 
-> **Project Status:** Active setup — core architecture defined; lab modules and evidence artifacts being published incrementally.
+> **Project Status:** In progress — Phases 1 and 2 (Linux baseline hardening, vulnerability triage documentation, and IR playbook) completed; Phases 3 and 4 (live `tcpdump` capture and Wazuh SIEM deployment) scheduled next.
 
-## Planned Architecture
+## Architecture & Tooling
+- **Automation & Hardening:** Python 3 (CIS security baseline auditing)
+- **Vulnerability & Network Tooling:** Trivy Vulnerability Scanner and `tcpdump`
 - **SIEM / XDR:** Wazuh (Single-Node via Docker)
-- **Monitored Endpoint:** Ubuntu Server 24.04 LTS (Wazuh Agent + Auditd)
-- **Network & Vulnerability Tooling:** `tcpdump` and Trivy Vulnerability Scanner
-- **Automation:** Python 3 (security baseline auditing)
+- **Monitored Endpoints:** Ubuntu Server 24.04 LTS (Wazuh Agent + Auditd) & WSL Linux Environment
 
-## Scope & Implementation Roadmap
+## Implementation Roadmap
 
-- [ ] **Module 1 — SIEM Deployment & Brute-Force Detection (MITRE ATT&CK)**
-  - Deploy Wazuh single-node stack and onboard Linux agent.
-  - Simulate invalid SSH authentication attempts (`T1110 - Brute Force`), reconstruct UTC timeline, and document response steps in `playbooks/ir-ssh-bruteforce.md` (**NIST SP 800-61**).
+- [x] **Phase 1 — Linux Hardening & Python Automation (`CIS Controls`)**
+  - Published automated baseline verification script (`scripts/audit_hardening.py`) checking SSH parameters (`CIS 5.2.7`, `5.2.10`, `5.2.12`), `/etc/passwd` and `/etc/shadow` permissions, and `UFW` status, with execution evidence saved in `evidence/01-python-hardening-audit.png`.
 
-- [ ] **Module 2 — Network Packet Capture & Inspection (`TCP/IP`, `DNS`, `HTTP`)**
-  - Capture traffic with `tcpdump` to identify anomalous DNS queries and non-standard CLI *User-Agents* (`curl`).
+- [x] **Phase 2 — Vulnerability Management (`CVE` / `CVSS`) & IR Playbook (`NIST SP 800-61`)**
+  - Documented CVE prioritization methodology beyond raw CVSS scores (factoring asset exposure and active exploits) and remediation validation in `reports/cve-assessment.md`.
+  - Created structured incident response playbook for SSH brute-force attacks (`MITRE ATT&CK T1110`) in `playbooks/ir-ssh-bruteforce.md`.
 
-- [x] **Module 3 — Vulnerability Management Lifecycle (`CVE` / `CVSS`)**
-  - Run OS package scans using Trivy, prioritize findings by **CVSS** severity and asset exposure, apply patches, and validate remediation via rescan (`reports/cve-assessment.md`).
+- [ ] **Phase 3 — Network Packet Capture & Inspection (`TCP/IP`, `DNS`, `HTTP`)**
+  - Capture traffic with `tcpdump` to identify anomalous DNS queries and non-standard CLI *User-Agents* (`curl`), saving packet inspection evidence to `evidence/`.
 
-- [x] **Module 4 — Linux Hardening & Python Automation (`CIS Controls`)**
-  - Enforce SSH and `UFW` firewall baselines and publish automated verification script (`scripts/audit_hardening.py`).
+- [ ] **Phase 4 — SIEM Deployment & Brute-Force Detection (`MITRE ATT&CK`)**
+  - Deploy Wazuh single-node stack via Docker and onboard Linux agent.
+  - Simulate invalid SSH authentication attempts (`T1110 - Brute Force`), reconstruct UTC timeline, and capture SIEM dashboard alert evidence.
 
 ## Repository Structure
 ```text
 blue-team-soc-lab/
 ├── README.md
-├── scripts/       # Python baseline audit automation
-├── playbooks/     # Incident response playbooks (NIST SP 800-61)
-├── reports/       # CVE / CVSS vulnerability triage & validation
-└── evidence/      # Wazuh dashboard, tcpdump & CLI screenshots
+├── scripts/
+│   └── audit_hardening.py          # Python CIS baseline audit script
+├── playbooks/
+│   └── ir-ssh-bruteforce.md        # Incident response playbook (NIST SP 800-61)
+├── reports/
+│   └── cve-assessment.md           # CVE / CVSS vulnerability triage & validation
+└── evidence/
+    └── 01-python-hardening-audit.png
+```
