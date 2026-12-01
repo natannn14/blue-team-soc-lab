@@ -19,10 +19,10 @@ Hands-on lab designed to simulate **Tier 1 SOC / Blue Team** workflows, covering
 - [ ] **Module 2 — Network Packet Capture & Inspection (`TCP/IP`, `DNS`, `HTTP`)**
   - Capture traffic with `tcpdump` to identify anomalous DNS queries and non-standard CLI *User-Agents* (`curl`).
 
-- [ ] **Module 3 — Vulnerability Management Lifecycle (`CVE` / `CVSS`)**
+- [x] **Module 3 — Vulnerability Management Lifecycle (`CVE` / `CVSS`)**
   - Run OS package scans using Trivy, prioritize findings by **CVSS** severity and asset exposure, apply patches, and validate remediation via rescan (`reports/cve-assessment.md`).
 
-- [ ] **Module 4 — Linux Hardening & Python Automation (`CIS Controls`)**
+- [x] **Module 4 — Linux Hardening & Python Automation (`CIS Controls`)**
   - Enforce SSH and `UFW` firewall baselines and publish automated verification script (`scripts/audit_hardening.py`).
 
 ## Repository Structure
