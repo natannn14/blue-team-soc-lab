@@ -17,8 +17,11 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+# (control name, passed, detail)
+CheckResult = tuple[str, bool, str]
 
-def check_ssh_config(path="/etc/ssh/sshd_config"):
+
+def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
     results = []
     if not os.path.exists(path):
         return [("SSH config file present", False, f"{path} not found")]
@@ -75,8 +78,11 @@ def check_ssh_config(path="/etc/ssh/sshd_config"):
     return results
 
 
-def check_sensitive_permissions():
-    targets = [("/etc/passwd", 0o644), ("/etc/shadow", 0o640)]
+def check_sensitive_permissions(
+    targets: list[tuple[str, int]] | None = None,
+) -> list[CheckResult]:
+    if targets is None:
+        targets = [("/etc/passwd", 0o644), ("/etc/shadow", 0o640)]
     results = []
     for filepath, max_mode in targets:
         if not os.path.exists(filepath):
@@ -98,7 +104,7 @@ def check_sensitive_permissions():
     return results
 
 
-def check_firewall():
+def check_firewall() -> list[CheckResult]:
     try:
         res = subprocess.run(
             ["ufw", "status"], capture_output=True, text=True, check=False, timeout=5
@@ -118,7 +124,7 @@ def check_firewall():
         return [("Host Firewall (UFW) enabled", False, "ufw status timed out")]
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description="Linux hardening baseline audit")
     parser.add_argument(
         "--ssh-config", default="/etc/ssh/sshd_config", help="Path to sshd_config"
