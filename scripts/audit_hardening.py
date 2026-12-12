@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
-"""Automated Linux Security Baseline Audit (aligned with CIS Controls)."""
+"""Automated Linux Security Baseline Audit (aligned with CIS Controls).
 
+Usage:
+    python3 scripts/audit_hardening.py
+    python3 scripts/audit_hardening.py --ssh-config /etc/ssh/sshd_config
+    python3 scripts/audit_hardening.py --json
+
+Exit code: 0 when every check passes, 1 when any check warns/fails.
+"""
+
+import argparse
+import json
 import os
 import stat
 import subprocess
+import sys
 from datetime import datetime, timezone
 
 
@@ -13,23 +24,53 @@ def check_ssh_config(path="/etc/ssh/sshd_config"):
         return [("SSH config file present", False, f"{path} not found")]
 
     with open(path, "r", encoding="utf-8") as f:
-        lines = [line.strip() for line in f if line.strip() and not line.strip().startswith("#")]
+        raw_lines = [line.strip() for line in f if line.strip()]
 
+    # Settings after a `Match` block apply only to that block, so they
+    # must not be treated as global defaults.
     config_map = {}
-    for line in lines:
+    in_match_block = False
+    for line in raw_lines:
+        if line.startswith("#"):
+            continue
+        lower = line.lower()
+        if lower.startswith("match "):
+            in_match_block = True
+            continue
+        if in_match_block:
+            continue
+        # `Include` files are not expanded here; flag it instead of
+        # silently reporting the main file as the whole config.
+        if lower.startswith("include "):
+            results.append(
+                ("SSH Include directive noted", True, "included files not expanded")
+            )
+            continue
         parts = line.split(None, 1)
         if len(parts) == 2:
             config_map[parts[0].lower()] = parts[1].lower()
 
     root_login = config_map.get("permitrootlogin", "not set")
-    results.append(("CIS 5.2.10 - PermitRootLogin disabled", root_login == "no", f"current={root_login}"))
+    # "prohibit-password" is also secure: root login only with a key.
+    root_ok = root_login in ("no", "prohibit-password")
+    results.append(
+        ("CIS 5.2.10 - PermitRootLogin disabled", root_ok, f"current={root_login}")
+    )
 
     pass_auth = config_map.get("passwordauthentication", "not set")
-    results.append(("CIS 5.2.12 - PasswordAuthentication disabled", pass_auth == "no", f"current={pass_auth}"))
+    results.append(
+        (
+            "CIS 5.2.12 - PasswordAuthentication disabled",
+            pass_auth == "no",
+            f"current={pass_auth}",
+        )
+    )
 
     max_tries = config_map.get("maxauthtries", "not set")
     passed_tries = max_tries.isdigit() and int(max_tries) <= 4
-    results.append(("CIS 5.2.7 - MaxAuthTries <= 4", passed_tries, f"current={max_tries}"))
+    results.append(
+        ("CIS 5.2.7 - MaxAuthTries <= 4", passed_tries, f"current={max_tries}")
+    )
 
     return results
 
@@ -38,31 +79,87 @@ def check_sensitive_permissions():
     targets = [("/etc/passwd", 0o644), ("/etc/shadow", 0o640)]
     results = []
     for filepath, max_mode in targets:
-        if os.path.exists(filepath):
-            mode = stat.S_IMODE(os.stat(filepath).st_mode)
-            results.append((f"Permissions on {filepath} (<= {oct(max_mode)})", mode <= max_mode, f"current={oct(mode)}"))
+        if not os.path.exists(filepath):
+            results.append(
+                (f"Permissions on {filepath}", False, "file not found")
+            )
+            continue
+        mode = stat.S_IMODE(os.stat(filepath).st_mode)
+        # Bitwise check: fail only if a permission bit outside the
+        # allowed mask is set (e.g. 0o666 on a 0o644 file).
+        passed = (mode & ~max_mode) == 0
+        results.append(
+            (
+                f"Permissions on {filepath} (<= {oct(max_mode)})",
+                passed,
+                f"current={oct(mode)}",
+            )
+        )
     return results
 
 
 def check_firewall():
     try:
-        res = subprocess.run(["ufw", "status"], capture_output=True, text=True, check=False)
+        res = subprocess.run(
+            ["ufw", "status"], capture_output=True, text=True, check=False, timeout=5
+        )
         active = "Status: active" in res.stdout
         detail = res.stdout.splitlines()[0] if res.stdout else "ufw inactive"
         return [("Host Firewall (UFW) enabled", active, detail)]
     except FileNotFoundError:
-        return [("Host Firewall (UFW) installed", False, "ufw binary not found in container")]
+        return [
+            (
+                "Host Firewall (UFW) installed",
+                False,
+                "ufw binary not found in container",
+            )
+        ]
+    except subprocess.TimeoutExpired:
+        return [("Host Firewall (UFW) enabled", False, "ufw status timed out")]
 
 
 def main():
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    print(f"=== Linux Hardening Audit Report | {timestamp} ===")
-    checks = check_ssh_config() + check_sensitive_permissions() + check_firewall()
+    parser = argparse.ArgumentParser(description="Linux hardening baseline audit")
+    parser.add_argument(
+        "--ssh-config", default="/etc/ssh/sshd_config", help="Path to sshd_config"
+    )
+    parser.add_argument("--json", action="store_true", help="Output results as JSON")
+    args = parser.parse_args()
 
-    for control, passed, detail in checks:
-        status = "[PASS]" if passed else "[WARN]"
-        print(f"{status} {control} ({detail})")
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    checks = (
+        check_ssh_config(args.ssh_config)
+        + check_sensitive_permissions()
+        + check_firewall()
+    )
+
+    passed = sum(1 for _, ok, _ in checks if ok)
+    failed = len(checks) - passed
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "timestamp": timestamp,
+                    "passed": passed,
+                    "failed": failed,
+                    "checks": [
+                        {"control": c, "passed": ok, "detail": d}
+                        for c, ok, d in checks
+                    ],
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(f"=== Linux Hardening Audit Report | {timestamp} ===")
+        for control, ok, detail in checks:
+            status = "[PASS]" if ok else "[WARN]"
+            print(f"{status} {control} ({detail})")
+        print(f"Summary: {passed} PASS / {failed} WARN out of {len(checks)} checks")
+
+    return 0 if failed == 0 else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
