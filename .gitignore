@@ -5,3 +5,6 @@ __pycache__/
 venv/
 .env
 .DS_Store
+
+# Raw local captures may contain personal domains; commit sanitized summaries only
+evidence/capture-*.txt
