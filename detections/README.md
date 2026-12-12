@@ -7,6 +7,7 @@ a rule without tuning notes is not ready for a real SOC.
 | Rule | Technique | Status | File |
 | :--- | :--- | :--- | :--- |
 | SSH brute-force (5 failures / 5 min / same IP) | T1110 Brute Force | Proposed for Phase 4, logic tested against sample log | `wazuh-ssh-bruteforce.xml` |
+| SSH brute-force (Sigma) | T1110 Brute Force | Test status, portable detection format | `sigma-ssh-bruteforce.yml` |
 
 ## SSH Brute-Force
 
