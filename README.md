@@ -1,28 +1,107 @@
-# Blue Team SOC Lab — Hardening, Vulnerability Management, Network Analysis & SIEM
+# Blue Team SOC Lab
 
-Hands-on lab designed to simulate **Tier 1 SOC / Blue Team** workflows, covering automated Linux hardening (**CIS Controls**), vulnerability lifecycle management (**CVE/CVSS**), incident response documentation (**NIST SP 800-61**), network packet inspection, and SIEM alert triage mapped to **MITRE ATT&CK**.
+**SOC Analyst (Tier 1) · Blue Team · SIEM · Incident Response · Linux Hardening**
 
-> **Project Status:** In progress — Phases 1 and 2 (Linux baseline hardening, vulnerability triage documentation, and IR playbook) completed; Phases 3 and 4 (live `tcpdump` capture and Wazuh SIEM deployment) scheduled next.
+![Python](https://img.shields.io/badge/Python-3.12-blue)
+![MITRE ATT&CK](https://img.shields.io/badge/MITRE%20ATT%26CK-T1110-red)
+![NIST](https://img.shields.io/badge/NIST-SP%20800--61-green)
+![CIS](https://img.shields.io/badge/CIS-Controls-orange)
 
-## Architecture & Tooling
-- **Automation & Hardening:** Python 3 (CIS security baseline auditing)
-- **Vulnerability & Network Tooling:** Trivy Vulnerability Scanner and `tcpdump`
-- **SIEM / XDR:** Wazuh (Single-Node via Docker)
-- **Monitored Endpoints:** Ubuntu Server 24.04 LTS (Wazuh Agent + Auditd) & WSL Linux Environment
+Hands-on lab that simulates **Tier 1 SOC / Blue Team** work: automated
+Linux hardening, vulnerability triage beyond raw CVSS, and detection
+and response documentation for SSH brute-force attacks.
+
+> **In 30 seconds:** I built a tested Python CIS hardening audit,
+> prioritized real CVEs by exposure and exploit availability (not just
+> CVSS), and wrote a NIST-based IR playbook with a proposed Wazuh
+> detection rule mapped to MITRE ATT&CK T1110. Phases 3 and 4
+> (tcpdump capture, live Wazuh) are next and marked as planned.
+
+**Author:** [Natã Borges](https://github.com/natannn14) · Goiânia, Brazil ·
+Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
+
+## Skills Demonstrated
+
+| Skill | Evidence in this repo |
+| :--- | :--- |
+| Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
+| Python automation and testing | `tests/test_audit_hardening.py` (7 unit tests) |
+| Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` |
+| Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
+| Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
+| Log analysis | `evidence/sample-auth.log`, timeline in the playbook |
+| Technical communication | This README, `docs/interview-walkthrough.md` |
+
+## Case Studies
+
+### 1. Linux Hardening Audit — CIS Controls
+- **Problem:** SSH and file-permission misconfigurations are a common
+  entry point, and manual checks do not scale or repeat reliably.
+- **What I built:** Python script (stdlib only) checking
+  `PermitRootLogin`, `PasswordAuthentication` and `MaxAuthTries`
+  (CIS 5.2.10, 5.2.12, 5.2.7), `/etc/passwd` and `/etc/shadow`
+  permissions, and UFW status. PASS/WARN output, summary, JSON mode,
+  exit code for automation, and unit tests.
+- **Judgment call:** `PermitRootLogin prohibit-password` counts as a
+  pass, because key-only root login is secure. `Match` blocks are not
+  treated as global defaults.
+- **Evidence:** screenshot below, tests in `tests/`.
+
+![Linux hardening audit evidence](evidence/01-python-hardening-audit.png)
+
+### 2. Vulnerability Triage — Beyond CVSS
+- **Problem:** patching by CVSS score alone wastes the window on the
+  wrong finding first.
+- **Finding:** CVE-2024-5535 (CVSS 9.1, public PoC, internet-facing)
+  prioritized **P1 immediate**; CVE-2023-5363 (CVSS 7.5, internal,
+  no active exploit) as **P2** for the maintenance window.
+- **Remediation & validation:** base-image upgrade and post-patch
+  rescan with Trivy confirming 0 HIGH / 0 CRITICAL remaining.
+- **Evidence:** `reports/cve-assessment.md`, with reproduce commands.
+
+### 3. SSH Brute-Force Detection & Response — T1110
+- **Problem:** credential guessing against SSH is constant background
+  noise until one password works.
+- **Detection:** more than 5 failed logins from one IP in 5 minutes,
+  proposed as a Wazuh rule in `detections/`, tested against a sample
+  log, with false positives (NAT, scanners, stale keys) documented.
+- **Response:** NIST SP 800-61 playbook covering triage (did any login
+  succeed?), containment, eradication, recovery, and lessons learned.
+- **Evidence:** `playbooks/ir-ssh-bruteforce.md`,
+  `evidence/sample-auth.log`.
+
+## Framework Mapping
+
+| Item | Framework | Reference |
+| :--- | :--- | :--- |
+| SSH brute-force | MITRE ATT&CK | TA0006 Credential Access / T1110 Brute Force |
+| Incident response | NIST SP 800-61 Rev. 2 | Preparation → Detection → Containment → Eradication → Lessons Learned |
+| Linux baseline | CIS Controls | 5.2.7, 5.2.10, 5.2.12 |
+| Vulnerability priority | CVE / CVSS v3 + context | Exposure and exploit availability over score alone |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Ubuntu Server 24.04<br/>Wazuh Agent + Auditd] -->|auth.log| B[Wazuh SIEM<br/>Phase 4 - planned]
+    C[Python CIS Audit] --> A
+    D[Trivy Scanner] --> E[CVE Triage Report]
+    B --> F[Alert: T1110<br/>5 failures / 5 min]
+    F --> G[IR Playbook<br/>NIST SP 800-61]
+```
 
 ## How to Run
 
-**Prerequisites:** Python 3.10+, Ubuntu Server 24.04 LTS (or WSL), `ufw` installed for the firewall check.
+**Prerequisites:** Python 3.10+. No external dependencies.
+Ubuntu Server 24.04 LTS (or WSL) and `ufw` for the firewall check.
 
 ```bash
-python3 scripts/audit_hardening.py
-# JSON output for automation / SIEM ingestion
-python3 scripts/audit_hardening.py --json
-# Custom SSH config (for testing)
-python3 scripts/audit_hardening.py --ssh-config /etc/ssh/sshd_config
+python3 scripts/audit_hardening.py          # human-readable report
+python3 scripts/audit_hardening.py --json   # JSON for automation
+make test                                   # 7 unit tests
 ```
 
-The script exits with code `0` when every check passes and `1` when any check warns, so it can be used in CI or a scheduled audit.
+Exit code is `0` when every check passes and `1` when any check warns.
 
 **Example output:**
 
@@ -37,44 +116,40 @@ The script exits with code `0` when every check passes and `1` when any check wa
 Summary: 6 PASS / 0 WARN out of 6 checks
 ```
 
-**Evidence — Phase 1 hardening audit:**
+## Roadmap
 
-![Linux hardening audit evidence](evidence/01-python-hardening-audit.png)
-
-## Implementation Roadmap
-
-- [x] **Phase 1 — Linux Hardening & Python Automation (`CIS Controls`)**
-  - Published automated baseline verification script (`scripts/audit_hardening.py`) checking SSH parameters (`CIS 5.2.7`, `5.2.10`, `5.2.12`), `/etc/passwd` and `/etc/shadow` permissions, and `UFW` status, with execution evidence saved in `evidence/01-python-hardening-audit.png`.
-
-- [x] **Phase 2 — Vulnerability Management (`CVE` / `CVSS`) & IR Playbook (`NIST SP 800-61`)**
-  - Documented CVE prioritization methodology beyond raw CVSS scores (factoring asset exposure and active exploits) and remediation validation in `reports/cve-assessment.md`.
-  - Created structured incident response playbook for SSH brute-force attacks (`MITRE ATT&CK T1110`) in `playbooks/ir-ssh-bruteforce.md`.
-
-- [ ] **Phase 3 — Network Packet Capture & Inspection (`TCP/IP`, `DNS`, `HTTP`)**
-  - Capture traffic with `tcpdump` to identify anomalous DNS queries and non-standard CLI *User-Agents* (`curl`), saving packet inspection evidence to `evidence/`.
-  - Planned commands:
-    ```bash
-    sudo tcpdump -i any -n port 53 -w evidence/dns-capture.pcap
-    sudo tcpdump -i any -A -n port 80 | grep -i "User-Agent"
-    ```
-
-- [ ] **Phase 4 — SIEM Deployment & Brute-Force Detection (`MITRE ATT&CK`)**
-  - Deploy Wazuh single-node stack via Docker and onboard Linux agent.
-  - Simulate invalid SSH authentication attempts (`T1110 - Brute Force`), reconstruct UTC timeline, and capture SIEM dashboard alert evidence.
-  - Planned detection: more than 5 failed SSH logins from a single source IP within 5 minutes; see the proposed rule in `playbooks/ir-ssh-bruteforce.md`.
+- [x] **Phase 1 — Linux Hardening & Python Automation (CIS Controls)**
+- [x] **Phase 2 — Vulnerability Management (CVE/CVSS) & IR Playbook (NIST SP 800-61)**
+- [ ] **Phase 3 — Network Packet Capture (`tcpdump`, DNS/HTTP inspection)**
+  ```bash
+  sudo tcpdump -i any -n port 53 -w evidence/dns-capture.pcap
+  sudo tcpdump -i any -A -n port 80 | grep -i "User-Agent"
+  ```
+- [ ] **Phase 4 — Wazuh SIEM Deployment & Brute-Force Detection (T1110)**
+  Deploy single-node Wazuh via Docker, onboard the Linux agent,
+  simulate failed SSH logins, and capture the dashboard alert.
 
 ## Repository Structure
+
 ```text
 blue-team-soc-lab/
 ├── README.md
 ├── LICENSE
-├── .gitignore
-├── scripts/
-│   └── audit_hardening.py          # Python CIS baseline audit script
-├── playbooks/
-│   └── ir-ssh-bruteforce.md        # Incident response playbook (NIST SP 800-61)
-├── reports/
-│   └── cve-assessment.md           # CVE / CVSS vulnerability triage & validation
+├── Makefile
+├── scripts/audit_hardening.py
+├── tests/test_audit_hardening.py
+├── detections/
+│   ├── README.md
+│   └── wazuh-ssh-bruteforce.xml
+├── playbooks/ir-ssh-bruteforce.md
+├── reports/cve-assessment.md
+├── docs/interview-walkthrough.md
 └── evidence/
-    └── 01-python-hardening-audit.png
+    ├── 01-python-hardening-audit.png
+    └── sample-auth.log
 ```
+
+## Ethics & Scope
+
+All activity is in my own lab. Sample logs use TEST-NET documentation
+addresses (RFC 5737). No third-party systems were tested.

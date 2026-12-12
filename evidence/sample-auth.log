@@ -1,0 +1,9 @@
+# Illustrative sample only. 203.0.113.10 is a TEST-NET documentation
+# address (RFC 5737), not a real attacker IP. Used to test the
+# detection logic in detections/ and the triage in playbooks/.
+Dec  1 03:12:45 ubuntu sshd[1234]: Failed password for root from 203.0.113.10 port 52341 ssh2
+Dec  1 03:12:47 ubuntu sshd[1234]: Failed password for root from 203.0.113.10 port 52341 ssh2
+Dec  1 03:12:49 ubuntu sshd[1234]: Failed password for admin from 203.0.113.10 port 52342 ssh2
+Dec  1 03:12:52 ubuntu sshd[1234]: Failed password for admin from 203.0.113.10 port 52342 ssh2
+Dec  1 03:12:55 ubuntu sshd[1234]: Failed password for ubuntu from 203.0.113.10 port 52343 ssh2
+Dec  1 03:12:58 ubuntu sshd[1234]: Failed password for ubuntu from 203.0.113.10 port 52343 ssh2

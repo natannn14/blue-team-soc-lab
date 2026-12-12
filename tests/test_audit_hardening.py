@@ -1,0 +1,92 @@
+"""Unit tests for scripts/audit_hardening.py (stdlib unittest, no dependencies)."""
+
+import importlib.util
+import os
+import pathlib
+import stat
+import tempfile
+import unittest
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "audit_hardening.py"
+spec = importlib.util.spec_from_file_location("audit_hardening", SCRIPT)
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+
+
+def write_config(text: str) -> str:
+    fd, path = tempfile.mkstemp()
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+class TestSshConfig(unittest.TestCase):
+    def test_hardened_config_passes(self):
+        path = write_config(
+            "PermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3\n"
+        )
+        try:
+            results = audit.check_ssh_config(path)
+            self.assertTrue(all(ok for _, ok, _ in results), results)
+        finally:
+            os.unlink(path)
+
+    def test_prohibit_password_passes(self):
+        path = write_config(
+            "PermitRootLogin prohibit-password\n"
+            "PasswordAuthentication no\nMaxAuthTries 4\n"
+        )
+        try:
+            results = dict((name, ok) for name, ok, _ in audit.check_ssh_config(path))
+            self.assertTrue(results["CIS 5.2.10 - PermitRootLogin disabled"])
+        finally:
+            os.unlink(path)
+
+    def test_insecure_config_warns(self):
+        path = write_config(
+            "PermitRootLogin yes\nPasswordAuthentication yes\nMaxAuthTries 10\n"
+        )
+        try:
+            results = audit.check_ssh_config(path)
+            self.assertFalse(any(ok for _, ok, _ in results), results)
+        finally:
+            os.unlink(path)
+
+    def test_match_block_is_not_global(self):
+        path = write_config(
+            "PermitRootLogin no\nPasswordAuthentication no\nMaxAuthTries 3\n"
+            "Match User admin\n  PasswordAuthentication yes\n"
+        )
+        try:
+            results = audit.check_ssh_config(path)
+            self.assertTrue(all(ok for _, ok, _ in results), results)
+        finally:
+            os.unlink(path)
+
+    def test_missing_config_warns(self):
+        results = audit.check_ssh_config("/nonexistent/sshd_config")
+        self.assertEqual(len(results), 1)
+        self.assertFalse(results[0][1])
+
+
+class TestPermissions(unittest.TestCase):
+    def test_permission_bitwise_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "shadow")
+            pathlib.Path(target).write_text("x", encoding="utf-8")
+
+            os.chmod(target, 0o640)
+            ok_results = audit.check_sensitive_permissions([(target, 0o640)])
+            self.assertTrue(ok_results[0][1], ok_results)
+
+            os.chmod(target, 0o666)
+            bad_results = audit.check_sensitive_permissions([(target, 0o640)])
+            self.assertFalse(bad_results[0][1], bad_results)
+
+    def test_missing_file_warns(self):
+        results = audit.check_sensitive_permissions([("/nonexistent/shadow", 0o640)])
+        self.assertFalse(results[0][1])
+
+
+if __name__ == "__main__":
+    unittest.main()

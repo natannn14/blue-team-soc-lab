@@ -1,0 +1,17 @@
+<!--
+  Proposed Wazuh rule for Phase 4 (SIEM deployment).
+  Status: logic validated against evidence/sample-auth.log;
+  not yet deployed to a live Wazuh manager.
+  MITRE ATT&CK: T1110 Brute Force (TA0006 Credential Access)
+-->
+<group name="local,sshd,brute_force,">
+  <rule id="100002" level="10" frequency="5" timeframe="300">
+    <if_matched_sid>5716</if_matched_sid>
+    <same_source_ip />
+    <description>SSH brute-force attempt: 5 failed logins from the same IP in 5 minutes.</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failures,</group>
+  </rule>
+</group>
