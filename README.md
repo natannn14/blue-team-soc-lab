@@ -166,3 +166,7 @@ blue-team-soc-lab/
 
 All activity is in my own lab. Sample logs use TEST-NET documentation
 addresses (RFC 5737). No third-party systems were tested.
+
+## Limitations
+
+Wazuh Phase 4 not yet deployed live; detection rules are lab-tested, not production-tuned.

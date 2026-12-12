@@ -33,11 +33,12 @@ def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
     except PermissionError:
         # Fedora ships sshd_config as root-only (600). Report it as a
         # warning with the fix, never crash the whole audit.
-        return [(
-            "SSH config readable",
-            False,
-            f"permission denied reading {path}; re-run with sudo",
-        )]
+        detail = f"not verified: permission denied reading {path}; re-run with sudo"
+        return [
+            ("CIS 5.2.10 - PermitRootLogin disabled", False, detail),
+            ("CIS 5.2.12 - PasswordAuthentication disabled", False, detail),
+            ("CIS 5.2.7 - MaxAuthTries <= 4", False, detail),
+        ]
 
     # Settings after a `Match` block apply only to that block, so they
     # must not be treated as global defaults.

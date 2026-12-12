@@ -120,7 +120,7 @@ class TestSshConfigPermission(unittest.TestCase):
             "builtins.open", side_effect=PermissionError("denied")
         ):
             results = audit.check_ssh_config("/etc/ssh/sshd_config")
-        self.assertEqual(len(results), 1)
-        name, passed, detail = results[0]
-        self.assertFalse(passed)
-        self.assertIn("sudo", detail)
+        # Fail closed: every SSH control is not verified, none passes.
+        self.assertEqual(len(results), 3)
+        self.assertTrue(all(not passed for _, passed, _ in results))
+        self.assertTrue(all("sudo" in detail for _, _, detail in results))

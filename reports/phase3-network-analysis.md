@@ -4,7 +4,11 @@
 **Host / interface:** ThinkPad T14 Gen 2, Fedora, Wi-Fi interface
 **Capture filter:** `udp port 53 or tcp port 80`
 **Command:** `sudo tcpdump -i any -nn -A -l 'udp port 53 or tcp port 80'`
-**Packets:** 80 captured, 88 received by filter, 0 dropped by kernel
+**Packets:** 80 captured, 88 received by filter, 0 dropped by kernel.
+"Received by filter" counts packets the kernel filter matched before
+tcpdump wrote them; "captured" is what tcpdump actually recorded.
+The gap here is duplicates seen on both loopback and Wi-Fi with
+`-i any`, not loss: dropped by kernel was 0.
 
 Raw capture is not committed: it contains background traffic from
 the host. This report and `evidence/phase3-capture-summary.txt` are
