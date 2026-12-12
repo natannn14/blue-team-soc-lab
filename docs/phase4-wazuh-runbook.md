@@ -7,6 +7,26 @@ UTC timeline. Status: tooling ready, live deployment pending.
 
 **MITRE ATT&CK:** T1110 Brute Force (TA0006 Credential Access)
 
+## Planned Topology (my lab)
+
+```text
+PC (wired, stays on)                    ThinkPad T14 Gen 2 (16 GB RAM)
+Wazuh Manager + Indexer + Dashboard  <-  Wazuh Agent + Auditd + SSH server
+Docker single-node stack                 Linux endpoint being monitored
+        ^                                        |
+        |________ simulation: failed SSH ________|
+                  from PC to ThinkPad (lab only)
+```
+
+- The SIEM is separate from the monitored endpoint, like a real SOC.
+- Reserve a fixed LAN IP for the PC (DHCP reservation or static IP),
+  so the agent always finds the manager.
+- Firewall on the PC: allow 1514/1515 only from the ThinkPad's LAN IP,
+  dashboard 443 only on the LAN. Never port-forward any of this to
+  the internet.
+- The ThinkPad stays light for classes/study; the PC trains infra
+  skills (Docker, networking, volumes, backup, firewall).
+
 ## Prerequisites (official Wazuh requirements)
 - At least **4 CPU cores, 8 GB RAM, 50 GB disk** for the Docker host
 - Docker Engine + Docker Compose (latest stable)
@@ -43,8 +63,8 @@ expected in a local lab). Change default credentials immediately and
 never commit them to this repo.
 
 ## 4. Onboard the Linux agent
-Follow the dashboard's agent deployment instructions for the Ubuntu
-lab host, pointing the agent at the manager address. Confirm the
+Follow the dashboard's agent deployment instructions for the ThinkPad
+Linux endpoint, pointing the agent at the PC's fixed LAN IP. Confirm the
 agent shows as **Active** and that `/var/log/auth.log` events arrive.
 
 ## 5. Install the detection rule
@@ -57,6 +77,7 @@ rules, validate, and restart the manager:
 
 ## 6. Simulate (own lab host only)
 ```bash
+# Run from the PC, targeting the ThinkPad's LAN IP (example below):
 ./scripts/simulate_ssh_failures.sh 192.168.1.60 labuser
 ```
 The script refuses public IPs, asks for confirmation, and makes a
