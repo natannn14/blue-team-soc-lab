@@ -85,7 +85,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 
 ```mermaid
 flowchart LR
-    A[Ubuntu Server 24.04<br/>Wazuh Agent + Auditd] -->|auth.log| B[Wazuh SIEM<br/>Phase 4 - planned]
+    A[ThinkPad T14<br/>Linux endpoint + Wazuh Agent] -->|auth.log, port 1514| B[PC - Wazuh SIEM<br/>Manager + Indexer + Dashboard<br/>Phase 4 - planned]
     C[Python CIS Audit] --> A
     D[Trivy Scanner] --> E[CVE Triage Report]
     B --> F[Alert: T1110<br/>5 failures / 5 min]
@@ -128,9 +128,10 @@ Summary: 6 PASS / 0 WARN out of 6 checks
   Live capture pending, follow `docs/phase3-tcpdump-runbook.md`.
 - [ ] **Phase 4 — Wazuh SIEM Deployment & Brute-Force Detection (T1110)**
   Tooling ready: official single-node runbook in
-  `docs/phase4-wazuh-runbook.md` (needs 4 cores / 8 GB RAM / 50 GB),
-  detection rule in `detections/`, safe simulation script for my own
-  lab host. Live deployment and dashboard evidence pending.
+  `docs/phase4-wazuh-runbook.md` (needs 4 cores / 8 GB RAM / 50 GB).
+  Planned topology: Wazuh server on my PC, agent on my ThinkPad
+  T14 (16 GB RAM), so the SIEM is separate from the monitored
+  endpoint, like a real SOC. Live deployment pending.
 
 ## Repository Structure
 
