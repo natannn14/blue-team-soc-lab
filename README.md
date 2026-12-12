@@ -2,6 +2,7 @@
 
 **SOC Analyst (Tier 1) · Blue Team · SIEM · Incident Response · Linux Hardening**
 
+![CI](https://github.com/natannn14/blue-team-soc-lab/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![MITRE ATT&CK](https://img.shields.io/badge/MITRE%20ATT%26CK-T1110-red)
 ![NIST](https://img.shields.io/badge/NIST-SP%20800--61-green)
