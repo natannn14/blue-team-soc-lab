@@ -21,6 +21,15 @@ from datetime import datetime, timezone
 # (control name, passed, detail)
 CheckResult = tuple[str, bool, str]
 
+# Single source of truth for SSH controls: the normal path and the
+# unreadable-config path both build from this list, so adding a control
+# can never leave the fail-closed path stale.
+SSH_CONTROLS = [
+    "CIS 5.2.10 - PermitRootLogin disabled",
+    "CIS 5.2.12 - PasswordAuthentication disabled",
+    "CIS 5.2.7 - MaxAuthTries <= 4",
+]
+
 
 def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
     results = []
@@ -34,11 +43,7 @@ def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
         # Fedora ships sshd_config as root-only (600). Report it as a
         # warning with the fix, never crash the whole audit.
         detail = f"not verified: permission denied reading {path}; re-run with sudo"
-        return [
-            ("CIS 5.2.10 - PermitRootLogin disabled", False, detail),
-            ("CIS 5.2.12 - PasswordAuthentication disabled", False, detail),
-            ("CIS 5.2.7 - MaxAuthTries <= 4", False, detail),
-        ]
+        return [(name, False, detail) for name in SSH_CONTROLS]
 
     # Settings after a `Match` block apply only to that block, so they
     # must not be treated as global defaults.
@@ -68,13 +73,13 @@ def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
     # "prohibit-password" is also secure: root login only with a key.
     root_ok = root_login in ("no", "prohibit-password")
     results.append(
-        ("CIS 5.2.10 - PermitRootLogin disabled", root_ok, f"current={root_login}")
+        (SSH_CONTROLS[0], root_ok, f"current={root_login}")
     )
 
     pass_auth = config_map.get("passwordauthentication", "not set")
     results.append(
         (
-            "CIS 5.2.12 - PasswordAuthentication disabled",
+            SSH_CONTROLS[1],
             pass_auth == "no",
             f"current={pass_auth}",
         )
@@ -83,7 +88,7 @@ def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
     max_tries = config_map.get("maxauthtries", "not set")
     passed_tries = max_tries.isdigit() and int(max_tries) <= 4
     results.append(
-        ("CIS 5.2.7 - MaxAuthTries <= 4", passed_tries, f"current={max_tries}")
+        (SSH_CONTROLS[2], passed_tries, f"current={max_tries}")
     )
 
     return results
