@@ -18,4 +18,4 @@ jobs:
       - name: Analyzer finds expected findings in sample capture
         run: |
           python scripts/analyze_capture.py evidence/sample-tcpdump.txt | tee /tmp/out.txt
-          grep -qi "finding" /tmp/out.txt
+          grep -q "Findings: 2" /tmp/out.txt && grep -q "long_dns_name" /tmp/out.txt
