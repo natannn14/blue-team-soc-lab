@@ -12,6 +12,7 @@ Exit code: 0 when every check passes, 1 when any check warns/fails.
 import argparse
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -105,23 +106,34 @@ def check_sensitive_permissions(
 
 
 def check_firewall() -> list[CheckResult]:
-    try:
-        res = subprocess.run(
-            ["ufw", "status"], capture_output=True, text=True, check=False, timeout=5
-        )
-        active = "Status: active" in res.stdout
-        detail = res.stdout.splitlines()[0] if res.stdout else "ufw inactive"
-        return [("Host Firewall (UFW) enabled", active, detail)]
-    except FileNotFoundError:
-        return [
-            (
-                "Host Firewall (UFW) installed",
-                False,
-                "ufw binary not found in container",
+    # Ubuntu/Debian: UFW. Fedora/RHEL: firewalld.
+    if shutil.which("ufw"):
+        try:
+            res = subprocess.run(
+                ["ufw", "status"], capture_output=True, text=True,
+                check=False, timeout=5,
             )
-        ]
-    except subprocess.TimeoutExpired:
-        return [("Host Firewall (UFW) enabled", False, "ufw status timed out")]
+            active = "Status: active" in res.stdout
+            detail = res.stdout.splitlines()[0] if res.stdout else "ufw inactive"
+            return [("Host Firewall (UFW) enabled", active, detail)]
+        except subprocess.TimeoutExpired:
+            return [("Host Firewall (UFW) enabled", False, "ufw status timed out")]
+
+    if shutil.which("firewall-cmd"):
+        try:
+            res = subprocess.run(
+                ["firewall-cmd", "--state"], capture_output=True, text=True,
+                check=False, timeout=5,
+            )
+            state = (res.stdout or res.stderr).strip()
+            return [("Host Firewall (firewalld) enabled", state == "running",
+                     f"state={state or 'unknown'}")]
+        except subprocess.TimeoutExpired:
+            return [("Host Firewall (firewalld) enabled", False,
+                     "firewall-cmd timed out")]
+
+    return [("Host Firewall enabled", False,
+             "neither ufw nor firewall-cmd found")]
 
 
 def main() -> int:
