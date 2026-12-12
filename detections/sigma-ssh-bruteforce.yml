@@ -1,0 +1,30 @@
+title: SSH Brute Force - Multiple Failed Logins From Same Source
+id: 8f2c4a10-1110-4000-8000-000000000001
+status: test
+description: >
+  Detects 5 or more failed SSH password logins from the same source IP
+  within 5 minutes. Lab rule, validated against evidence/sample-auth.log;
+  tune for NAT, scanners and stale keys before production use.
+references:
+  - https://attack.mitre.org/techniques/T1110/
+author: Natã Borges
+date: 2026/12/11
+logsource:
+  product: linux
+  service: auth
+detection:
+  selection:
+    message|contains: 'Failed password'
+  timeframe: 5m
+  condition: selection | count() by src_ip >= 5
+fields:
+  - src_ip
+  - user
+falsepositives:
+  - Legitimate admin behind NAT sharing one source IP
+  - Vulnerability scanner with stale credentials
+  - Automated health check with an expired key
+level: high
+tags:
+  - attack.credential_access
+  - attack.t1110
