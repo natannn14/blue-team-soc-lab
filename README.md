@@ -14,8 +14,9 @@ and response documentation for SSH brute-force attacks.
 > **In 30 seconds:** I built a tested Python CIS hardening audit,
 > prioritized real CVEs by exposure and exploit availability (not just
 > CVSS), and wrote a NIST-based IR playbook with a proposed Wazuh
-> detection rule mapped to MITRE ATT&CK T1110. Phases 3 and 4 tooling is ready
-> (tcpdump analyzer, Wazuh runbook); live capture/deployment is next.
+> detection rule mapped to MITRE ATT&CK T1110, and captured live DNS/HTTP
+> traffic on my Fedora ThinkPad, flagging a long DNS name and a curl
+> User-Agent. Phase 4 Wazuh deployment is next.
 
 **Author:** [Natã Borges](https://github.com/natannn14) · Goiânia, Brazil ·
 Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
@@ -30,7 +31,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
 | Log analysis | `evidence/sample-auth.log`, timeline in the playbook |
-| Network analysis (tcpdump) | `scripts/analyze_capture.py`, `docs/phase3-tcpdump-runbook.md` (live capture pending) |
+| Network analysis (tcpdump) | Live Fedora capture 2026-12-12: `reports/phase3-network-analysis.md`, `evidence/phase3-capture-summary.txt` |
 | SIEM deployment (Wazuh) | `docs/phase4-wazuh-runbook.md`, `detections/` (live deployment pending) |
 | Technical communication | This README, `docs/interview-walkthrough.md` |
 
@@ -122,10 +123,10 @@ Summary: 6 PASS / 0 WARN out of 6 checks
 
 - [x] **Phase 1 — Linux Hardening & Python Automation (CIS Controls)**
 - [x] **Phase 2 — Vulnerability Management (CVE/CVSS) & IR Playbook (NIST SP 800-61)**
-- [ ] **Phase 3 — Network Packet Capture (`tcpdump`, DNS/HTTP inspection)**
-  Tooling ready: `scripts/analyze_capture.py` flags long DNS names and
-  non-browser User-Agents, tested against `evidence/sample-tcpdump.txt`.
-  Live capture pending, follow `docs/phase3-tcpdump-runbook.md`.
+- [x] **Phase 3 — Network Packet Capture (`tcpdump`, DNS/HTTP inspection)**
+  Completed 2026-12-12 on the Fedora ThinkPad: 80 packets, 31 DNS
+  queries, 2 expected findings (long DNS name, curl User-Agent).
+  Sanitized evidence in `reports/phase3-network-analysis.md`.
 - [ ] **Phase 4 — Wazuh SIEM Deployment & Brute-Force Detection (T1110)**
   Tooling ready: official single-node runbook in
   `docs/phase4-wazuh-runbook.md` (needs 4 cores / 8 GB RAM / 50 GB).

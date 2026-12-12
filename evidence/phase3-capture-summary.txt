@@ -1,0 +1,31 @@
+Phase 3 live capture summary (sanitized)
+Date: 2026-12-12 18:37-18:39 America/Sao_Paulo
+Host: ThinkPad T14 Gen 2, Fedora, lab host address redacted
+Filter: udp port 53 or tcp port 80
+Packets: 80 captured, 88 received by filter, 0 dropped by kernel
+
+Analyzer output (background domains summarized, lab domains shown):
+=== Capture Analysis ===
+DNS queries: 31 (15 unique domains)
+    2  a-very-long-test-subdomain-for-lab-detection.example.net
+    3  example.com
+    [background: OS/browser/telemetry/app lookups to well-known services]
+HTTP hosts: {'example.com': 1}
+User-Agents: {'curl/8.21.0': 1}
+Findings: 2
+  [MEDIUM] long_dns_name: a-very-long-test-subdomain-for-lab-detection.example.net
+      Very long DNS name can indicate tunneling or DGA; verify owner and purpose.
+  [LOW] non_browser_user_agent: curl/8.21.0
+      CLI/script User-Agent over HTTP; confirm it was expected automation.
+
+Lab HTTP evidence:
+HEAD / HTTP/1.1
+Host: example.com
+User-Agent: curl/8.21.0
+Response: HTTP/1.1 200 OK (Cloudflare)
+
+Hardening audit on the same host, same session:
+11 unit tests passed.
+Audit: 4 PASS / 3 WARN of 7 checks
+  PASS firewalld running, /etc/passwd and /etc/shadow permissions
+  WARN SSH PermitRootLogin, PasswordAuthentication, MaxAuthTries not set explicitly
