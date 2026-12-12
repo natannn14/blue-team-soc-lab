@@ -109,3 +109,18 @@ class TestFirewall(unittest.TestCase):
             results = audit.check_firewall()
         self.assertTrue(results[0][1], results)
         self.assertIn("firewalld", results[0][0])
+
+
+class TestSshConfigPermission(unittest.TestCase):
+    def test_permission_denied_warns_instead_of_crashing(self):
+        # Fedora sshd_config is root-only; a non-root run must warn.
+        import unittest.mock as mock
+
+        with mock.patch("os.path.exists", return_value=True), mock.patch(
+            "builtins.open", side_effect=PermissionError("denied")
+        ):
+            results = audit.check_ssh_config("/etc/ssh/sshd_config")
+        self.assertEqual(len(results), 1)
+        name, passed, detail = results[0]
+        self.assertFalse(passed)
+        self.assertIn("sudo", detail)

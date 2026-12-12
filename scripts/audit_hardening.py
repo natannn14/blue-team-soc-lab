@@ -27,8 +27,17 @@ def check_ssh_config(path: str = "/etc/ssh/sshd_config") -> list[CheckResult]:
     if not os.path.exists(path):
         return [("SSH config file present", False, f"{path} not found")]
 
-    with open(path, "r", encoding="utf-8") as f:
-        raw_lines = [line.strip() for line in f if line.strip()]
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw_lines = [line.strip() for line in f if line.strip()]
+    except PermissionError:
+        # Fedora ships sshd_config as root-only (600). Report it as a
+        # warning with the fix, never crash the whole audit.
+        return [(
+            "SSH config readable",
+            False,
+            f"permission denied reading {path}; re-run with sudo",
+        )]
 
     # Settings after a `Match` block apply only to that block, so they
     # must not be treated as global defaults.
