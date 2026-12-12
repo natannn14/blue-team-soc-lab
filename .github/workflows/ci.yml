@@ -1,5 +1,10 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -10,5 +15,7 @@ jobs:
           python-version: "3.12"
       - name: Unit tests
         run: python -m unittest discover -s tests -v
-      - name: Analyzer on sample capture
-        run: python scripts/analyze_capture.py evidence/sample-tcpdump.txt
+      - name: Analyzer finds expected findings in sample capture
+        run: |
+          python scripts/analyze_capture.py evidence/sample-tcpdump.txt | tee /tmp/out.txt
+          grep -qi "finding" /tmp/out.txt
