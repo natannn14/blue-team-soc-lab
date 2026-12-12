@@ -64,8 +64,10 @@ never commit them to this repo.
 
 ## 4. Onboard the Linux agent
 Follow the dashboard's agent deployment instructions for the ThinkPad
-Linux endpoint, pointing the agent at the PC's fixed LAN IP. Confirm the
-agent shows as **Active** and that `/var/log/auth.log` events arrive.
+Fedora endpoint (RPM agent package), pointing the agent at the PC's fixed LAN IP. Confirm the
+agent shows as **Active** and that SSH auth events arrive. On the
+Fedora ThinkPad those are in `/var/log/secure` and
+`journalctl -u sshd`, not `/var/log/auth.log` (Debian/Ubuntu path).
 
 ## 5. Install the detection rule
 Copy `detections/wazuh-ssh-bruteforce.xml` into the manager's local

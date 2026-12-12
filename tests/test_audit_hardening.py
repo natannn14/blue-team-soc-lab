@@ -90,3 +90,22 @@ class TestPermissions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFirewall(unittest.TestCase):
+    def test_firewalld_running_passes(self):
+        import subprocess
+        from unittest.mock import patch
+
+        def fake_which(name):
+            return "/usr/bin/firewall-cmd" if name == "firewall-cmd" else None
+
+        completed = subprocess.CompletedProcess(
+            args=["firewall-cmd", "--state"], returncode=0,
+            stdout="running\n", stderr="",
+        )
+        with patch.object(audit.shutil, "which", side_effect=fake_which), \
+             patch.object(audit.subprocess, "run", return_value=completed):
+            results = audit.check_firewall()
+        self.assertTrue(results[0][1], results)
+        self.assertIn("firewalld", results[0][0])

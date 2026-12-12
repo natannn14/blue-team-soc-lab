@@ -8,8 +8,11 @@ evidence. Status: tooling ready, live capture pending.
 T1071.001 Web Protocols. This phase is observation, not exploitation.
 
 ## Prerequisites
-- Ubuntu Server 24.04 / WSL / Linux VM that I own
-- `tcpdump`, `dig`, `curl` installed
+- My ThinkPad T14 running Fedora (or another Linux host I own)
+- `tcpdump`, `dig`, `curl` installed:
+  ```bash
+  sudo dnf install -y tcpdump bind-utils curl git python3
+  ```
 - Permission to capture on that host/network (my own lab only)
 
 ## 1. Find the interface
