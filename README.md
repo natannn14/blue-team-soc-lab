@@ -14,8 +14,8 @@ and response documentation for SSH brute-force attacks.
 > **In 30 seconds:** I built a tested Python CIS hardening audit,
 > prioritized real CVEs by exposure and exploit availability (not just
 > CVSS), and wrote a NIST-based IR playbook with a proposed Wazuh
-> detection rule mapped to MITRE ATT&CK T1110. Phases 3 and 4
-> (tcpdump capture, live Wazuh) are next and marked as planned.
+> detection rule mapped to MITRE ATT&CK T1110. Phases 3 and 4 tooling is ready
+> (tcpdump analyzer, Wazuh runbook); live capture/deployment is next.
 
 **Author:** [Natã Borges](https://github.com/natannn14) · Goiânia, Brazil ·
 Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
@@ -25,11 +25,13 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/test_audit_hardening.py` (7 unit tests) |
+| Python automation and testing | `tests/` (9 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
 | Log analysis | `evidence/sample-auth.log`, timeline in the playbook |
+| Network analysis (tcpdump) | `scripts/analyze_capture.py`, `docs/phase3-tcpdump-runbook.md` (live capture pending) |
+| SIEM deployment (Wazuh) | `docs/phase4-wazuh-runbook.md`, `detections/` (live deployment pending) |
 | Technical communication | This README, `docs/interview-walkthrough.md` |
 
 ## Case Studies
@@ -98,7 +100,7 @@ Ubuntu Server 24.04 LTS (or WSL) and `ufw` for the firewall check.
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 7 unit tests
+make test                                   # 9 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
@@ -121,13 +123,14 @@ Summary: 6 PASS / 0 WARN out of 6 checks
 - [x] **Phase 1 — Linux Hardening & Python Automation (CIS Controls)**
 - [x] **Phase 2 — Vulnerability Management (CVE/CVSS) & IR Playbook (NIST SP 800-61)**
 - [ ] **Phase 3 — Network Packet Capture (`tcpdump`, DNS/HTTP inspection)**
-  ```bash
-  sudo tcpdump -i any -n port 53 -w evidence/dns-capture.pcap
-  sudo tcpdump -i any -A -n port 80 | grep -i "User-Agent"
-  ```
+  Tooling ready: `scripts/analyze_capture.py` flags long DNS names and
+  non-browser User-Agents, tested against `evidence/sample-tcpdump.txt`.
+  Live capture pending, follow `docs/phase3-tcpdump-runbook.md`.
 - [ ] **Phase 4 — Wazuh SIEM Deployment & Brute-Force Detection (T1110)**
-  Deploy single-node Wazuh via Docker, onboard the Linux agent,
-  simulate failed SSH logins, and capture the dashboard alert.
+  Tooling ready: official single-node runbook in
+  `docs/phase4-wazuh-runbook.md` (needs 4 cores / 8 GB RAM / 50 GB),
+  detection rule in `detections/`, safe simulation script for my own
+  lab host. Live deployment and dashboard evidence pending.
 
 ## Repository Structure
 
@@ -136,17 +139,24 @@ blue-team-soc-lab/
 ├── README.md
 ├── LICENSE
 ├── Makefile
-├── scripts/audit_hardening.py
-├── tests/test_audit_hardening.py
+├── scripts/
+│   ├── audit_hardening.py
+│   ├── analyze_capture.py
+│   └── simulate_ssh_failures.sh
+├── tests/
 ├── detections/
 │   ├── README.md
 │   └── wazuh-ssh-bruteforce.xml
 ├── playbooks/ir-ssh-bruteforce.md
 ├── reports/cve-assessment.md
-├── docs/interview-walkthrough.md
+├── docs/
+│   ├── interview-walkthrough.md
+│   ├── phase3-tcpdump-runbook.md
+│   └── phase4-wazuh-runbook.md
 └── evidence/
     ├── 01-python-hardening-audit.png
-    └── sample-auth.log
+    ├── sample-auth.log
+    └── sample-tcpdump.txt
 ```
 
 ## Ethics & Scope

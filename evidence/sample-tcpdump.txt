@@ -1,0 +1,12 @@
+# Illustrative sample only, generated for this lab.
+# Private addresses use RFC 1918 space; domains are example/test names.
+03:20:01.123456 IP 192.168.1.50.53123 > 8.8.8.8.53: 12345+ A? example.com. (29)
+03:20:01.234567 IP 8.8.8.8.53 > 192.168.1.50.53123: 12345 1/0/0 A 93.184.216.34 (45)
+03:20:02.123456 IP 192.168.1.50.53124 > 8.8.8.8.53: 12346+ A? aGVsbG8td29ybGQtdGhpcy1pcy1hLXZlcnktbG9uZy1zdWJkb21haW4.example.net. (80)
+03:20:03.123456 IP 192.168.1.50.45000 > 93.184.216.34.80: Flags [P.], length 120: HTTP: GET / HTTP/1.1
+Host: example.com
+User-Agent: curl/8.5.0
+Accept: */*
+03:20:04.123456 IP 192.168.1.50.45001 > 93.184.216.34.80: Flags [P.], length 180: HTTP: GET / HTTP/1.1
+Host: example.com
+User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36
