@@ -13,8 +13,8 @@ Linux hardening, vulnerability triage beyond raw CVSS, and detection
 and response documentation for SSH brute-force attacks.
 
 > **In 30 seconds:** I built a tested Python CIS hardening audit,
-> prioritized real CVEs by exposure and exploit availability (not just
-> CVSS), and wrote a NIST-based IR playbook with a proposed Wazuh
+> practiced CVE prioritization by exposure and exploit availability (not just
+> CVSS), wrote a NIST-based IR playbook with a proposed Wazuh
 > detection rule mapped to MITRE ATT&CK T1110, and captured live DNS/HTTP
 > traffic on my Fedora ThinkPad, flagging a long DNS name and a curl
 > User-Agent. Phase 4 Wazuh deployment is next.
@@ -59,8 +59,8 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 - **Finding:** CVE-2024-5535 (CVSS 9.1, public PoC, internet-facing)
   prioritized **P1 immediate**; CVE-2023-5363 (CVSS 7.5, internal,
   no active exploit) as **P2** for the maintenance window.
-- **Remediation & validation:** base-image upgrade and post-patch
-  rescan with Trivy confirming 0 HIGH / 0 CRITICAL remaining.
+- **Remediation & validation (planned):** base-image upgrade; validation
+  is pending a Trivy rescan.
 - **Evidence:** `reports/cve-assessment.md`, with reproduce commands.
 
 ### 3. SSH Brute-Force Detection & Response — T1110
