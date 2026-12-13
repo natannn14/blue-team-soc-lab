@@ -27,7 +27,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (11 unit tests) |
+| Python automation and testing | `tests/` (12 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
@@ -102,7 +102,7 @@ Ubuntu Server 24.04 LTS (or WSL) and `ufw` for the firewall check.
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 11 unit tests
+make test                                   # 12 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
