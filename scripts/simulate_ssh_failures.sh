@@ -35,12 +35,20 @@ if [[ "$CONFIRM" != "LAB" ]]; then
   exit 1
 fi
 
+# BatchMode would skip password auth and no "Failed password" would be logged,
+# so a throwaway askpass helper supplies a deliberately wrong password.
+ASKPASS="$(mktemp)"
+trap 'rm -f "$ASKPASS"' EXIT
+printf '#!/bin/sh\necho wrong-password-lab-test\n' > "$ASKPASS"
+chmod 700 "$ASKPASS"
+
 for i in $(seq 1 "$ATTEMPTS"); do
   echo "[$(date -u +%H:%M:%S) UTC] Attempt $i/$ATTEMPTS"
-  ssh -o BatchMode=yes -o ConnectTimeout=3 \
+  SSH_ASKPASS="$ASKPASS" SSH_ASKPASS_REQUIRE=force \
+  ssh -o ConnectTimeout=3 -o NumberOfPasswordPrompts=1 \
       -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
       -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-      "$LAB_USER@$TARGET" true 2>/dev/null || true
+      "$LAB_USER@$TARGET" true </dev/null 2>/dev/null || true
   sleep 2
 done
 

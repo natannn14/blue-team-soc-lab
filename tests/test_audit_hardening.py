@@ -88,9 +88,6 @@ class TestPermissions(unittest.TestCase):
         self.assertFalse(results[0][1])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TestFirewall(unittest.TestCase):
     def test_firewalld_running_passes(self):
@@ -124,3 +121,7 @@ class TestSshConfigPermission(unittest.TestCase):
         self.assertEqual(len(results), 3)
         self.assertTrue(all(not passed for _, passed, _ in results))
         self.assertTrue(all("sudo" in detail for _, _, detail in results))
+
+
+if __name__ == "__main__":
+    unittest.main()
