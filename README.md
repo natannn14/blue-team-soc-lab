@@ -44,7 +44,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 - **What I built:** Python script (stdlib only) checking
   `PermitRootLogin`, `PasswordAuthentication` and `MaxAuthTries`
   (CIS 5.2.10, 5.2.12, 5.2.7), `/etc/passwd` and `/etc/shadow`
-  permissions, and UFW status. PASS/WARN output, summary, JSON mode,
+  permissions, and UFW or firewalld status. PASS/WARN output, summary, JSON mode,
   exit code for automation, and unit tests.
 - **Judgment call:** `PermitRootLogin prohibit-password` counts as a
   pass, because key-only root login is secure. `Match` blocks are not
