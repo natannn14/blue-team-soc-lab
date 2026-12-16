@@ -20,6 +20,25 @@ and response documentation for SSH brute-force attacks.
 > MITRE ATT&CK T1110: a simulated SSH brute force raised a level 10
 > alert in under 1 second.
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/natannn14/blue-team-soc-lab)
+
+**Try it in 1 click:** open the Codespace above — it runs the demo and
+the test suite on creation. Or locally, no dependencies beyond Python 3.10+:
+
+```bash
+make demo   # offline replay: sample auth log -> T1110 alert + triage
+make test   # 15 unit tests
+```
+
+![Wazuh alert 100002 - SSH brute force, level 10](evidence/phase4-wazuh-alert-100002.png)
+
+**Evidence, 1 click each:** [Phase 4 report](reports/phase4-siem-detection.md) ·
+[Wazuh rule 100002](detections/wazuh-ssh-bruteforce.xml) ·
+[Sigma rule](detections/sigma-ssh-bruteforce.yml) ·
+[IR playbook](playbooks/ir-ssh-bruteforce.md) ·
+[Phase 3 capture report](reports/phase3-network-analysis.md) ·
+[Interview walkthrough](docs/interview-walkthrough.md)
+
 **Author:** [Natã Borges](https://github.com/natannn14) · Goiânia, Brazil ·
 Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 
@@ -28,7 +47,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (12 unit tests) |
+| Python automation and testing | `tests/` (15 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
@@ -105,7 +124,7 @@ Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewa
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 12 unit tests
+make test                                   # 15 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
@@ -146,13 +165,16 @@ blue-team-soc-lab/
 ├── README.md
 ├── LICENSE
 ├── Makefile
+├── .devcontainer/devcontainer.json
 ├── scripts/
 │   ├── audit_hardening.py
 │   ├── analyze_capture.py
+│   ├── demo.py
 │   └── simulate_ssh_failures.sh
 ├── tests/
 ├── detections/
 │   ├── README.md
+│   ├── sigma-ssh-bruteforce.yml
 │   └── wazuh-ssh-bruteforce.xml
 ├── playbooks/ir-ssh-bruteforce.md
 ├── reports/
@@ -165,6 +187,7 @@ blue-team-soc-lab/
 │   └── phase4-wazuh-runbook.md
 └── evidence/
     ├── 01-python-hardening-audit.png
+    ├── phase3-capture-summary.txt
     ├── phase4-wazuh-alert-100002.png
     ├── sample-auth.log
     └── sample-tcpdump.txt
