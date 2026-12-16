@@ -14,10 +14,11 @@ and response documentation for SSH brute-force attacks.
 
 > **In 30 seconds:** I built a tested Python CIS hardening audit,
 > practiced CVE prioritization by exposure and exploit availability (not just
-> CVSS), wrote a NIST-based IR playbook with a proposed Wazuh
-> detection rule mapped to MITRE ATT&CK T1110, and captured live DNS/HTTP
+> CVSS), wrote a NIST-based IR playbook, captured live DNS/HTTP
 > traffic on my Fedora ThinkPad, flagging a long DNS name and a curl
-> User-Agent. Phase 4 Wazuh deployment is next.
+> User-Agent, and deployed Wazuh to validate a custom rule mapped to
+> MITRE ATT&CK T1110: a simulated SSH brute force raised a level 10
+> alert in under 1 second.
 
 **Author:** [Natã Borges](https://github.com/natannn14) · Goiânia, Brazil ·
 Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
@@ -33,7 +34,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
 | Log analysis | `evidence/sample-auth.log`, timeline in the playbook |
 | Network analysis (tcpdump) | Live Fedora capture 2026-12-12: `reports/phase3-network-analysis.md`, `evidence/phase3-capture-summary.txt` |
-| SIEM deployment (Wazuh) | `docs/phase4-wazuh-runbook.md`, `detections/` (live deployment pending) |
+| SIEM deployment (Wazuh) | Live 2026-12-15: `reports/phase4-siem-detection.md`, `evidence/phase4-wazuh-alert-100002.png`, `docs/phase4-wazuh-runbook.md`, `detections/` |
 | Technical communication | This README, `docs/interview-walkthrough.md` |
 
 ## Case Studies
@@ -66,13 +67,15 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 ### 3. SSH Brute-Force Detection & Response — T1110
 - **Problem:** credential guessing against SSH is constant background
   noise until one password works.
-- **Detection:** more than 5 failed logins from one IP in 5 minutes,
-  proposed as a Wazuh rule in `detections/`, tested against a sample
-  log, with false positives (NAT, scanners, stale keys) documented.
+- **Detection:** 5 failed logins from one IP in 5 minutes, deployed as
+  custom Wazuh rule `100002` (source in `detections/`). Tested with
+  `wazuh-logtest` and a live simulated attack, with false positives
+  (NAT, forgotten passwords) documented.
 - **Response:** NIST SP 800-61 playbook covering triage (did any login
   succeed?), containment, eradication, recovery, and lessons learned.
 - **Evidence:** `playbooks/ir-ssh-bruteforce.md`,
-  `evidence/sample-auth.log`.
+  `reports/phase4-siem-detection.md`,
+  `evidence/phase4-wazuh-alert-100002.png`.
 
 ## Framework Mapping
 
@@ -87,7 +90,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 
 ```mermaid
 flowchart LR
-    A[ThinkPad T14<br/>Linux endpoint + Wazuh Agent] -->|auth.log, port 1514| B[PC - Wazuh SIEM<br/>Manager + Indexer + Dashboard<br/>Phase 4 - planned]
+    A[ThinkPad T14<br/>Linux endpoint + Wazuh Agent] -->|journald, port 1514| B[PC - Wazuh SIEM<br/>Manager + Indexer + Dashboard<br/>Phase 4 - validated]
     C[Python CIS Audit] --> A
     D[Trivy Scanner] --> E[CVE Triage Report]
     B --> F[Alert: T1110<br/>5 failures / 5 min]
@@ -97,7 +100,7 @@ flowchart LR
 ## How to Run
 
 **Prerequisites:** Python 3.10+. No external dependencies.
-Ubuntu Server 24.04 LTS (or WSL) and `ufw` for the firewall check.
+Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewall check.
 
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
@@ -128,12 +131,13 @@ Summary: 6 PASS / 0 WARN out of 6 checks
   Completed 2026-12-12 on the Fedora ThinkPad: 80 packets, 31 DNS
   queries, 2 expected findings (long DNS name, curl User-Agent).
   Sanitized evidence in `reports/phase3-network-analysis.md`.
-- [ ] **Phase 4 — Wazuh SIEM Deployment & Brute-Force Detection (T1110)**
-  Tooling ready: official single-node runbook in
-  `docs/phase4-wazuh-runbook.md` (needs 4 cores / 8 GB RAM / 50 GB).
-  Planned topology: Wazuh server on my PC, agent on my ThinkPad
-  T14 (16 GB RAM), so the SIEM is separate from the monitored
-  endpoint, like a real SOC. Live deployment pending.
+- [x] **Phase 4 — Wazuh SIEM Deployment & Brute-Force Detection (T1110)**
+  Completed 2026-12-15: Wazuh 4.14.11 single-node (Docker) on my
+  Windows PC, agent on the Fedora ThinkPad. Custom rule `100002`
+  raised a level 10 alert in under 1 s after the 5th counted failed
+  SSH login, with no successful login. Evidence in
+  `reports/phase4-siem-detection.md` and
+  `evidence/phase4-wazuh-alert-100002.png`.
 
 ## Repository Structure
 
@@ -151,13 +155,17 @@ blue-team-soc-lab/
 │   ├── README.md
 │   └── wazuh-ssh-bruteforce.xml
 ├── playbooks/ir-ssh-bruteforce.md
-├── reports/cve-assessment.md
+├── reports/
+│   ├── cve-assessment.md
+│   ├── phase3-network-analysis.md
+│   └── phase4-siem-detection.md
 ├── docs/
 │   ├── interview-walkthrough.md
 │   ├── phase3-tcpdump-runbook.md
 │   └── phase4-wazuh-runbook.md
 └── evidence/
     ├── 01-python-hardening-audit.png
+    ├── phase4-wazuh-alert-100002.png
     ├── sample-auth.log
     └── sample-tcpdump.txt
 ```
@@ -169,4 +177,4 @@ addresses (RFC 5737). No third-party systems were tested.
 
 ## Limitations
 
-Wazuh Phase 4 not yet deployed live; detection rules are lab-tested, not production-tuned.
+Phase 4 was validated with a simulated attack from the same host that was the target, and the SIEM host has no fixed IP. Detection rules are lab-tested, not production-tuned.
