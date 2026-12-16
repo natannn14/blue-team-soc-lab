@@ -21,7 +21,7 @@
   ```xml
   <!-- Example only — to be tested after the Wazuh deployment in Phase 4 -->
   <rule id="100002" level="10">
-    <if_matched_sid>5716</if_matched_sid>
+    <if_matched_sid>5760</if_matched_sid>
     <same_source_ip />
     <frequency>5</frequency>
     <timeframe>300</timeframe>
