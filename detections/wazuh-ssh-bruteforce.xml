@@ -1,7 +1,10 @@
 <!--
-  Proposed Wazuh rule for Phase 4 (SIEM deployment).
-  Status: logic validated against evidence/sample-auth.log;
-  not yet deployed to a live Wazuh manager.
+  Wazuh rule for Phase 4 (SIEM deployment).
+  Status: deployed to a live Wazuh 4.14.11 manager on 2026-12-15 and
+  validated with wazuh-logtest and a simulated SSH brute force
+  (see reports/phase4-siem-detection.md).
+  A "Failed password" event is logged as rule 5760, a child of 5716,
+  so this rule counts 5760.
   MITRE ATT&CK: T1110 Brute Force (TA0006 Credential Access)
 -->
 <group name="local,sshd,brute_force,">
