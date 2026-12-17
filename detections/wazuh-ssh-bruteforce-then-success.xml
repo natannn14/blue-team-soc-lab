@@ -1,0 +1,28 @@
+<!--
+  PROPOSED rule, NOT deployed and NOT yet validated on a live Wazuh manager.
+  Status: written from the "next rule I would write" note in
+  reports/phase4-siem-detection.md. Validate with wazuh-logtest before
+  deploying (steps in detections/README.md); until then treat it as a draft.
+
+  What it catches: a successful SSH login (rule 5715) from the same source IP
+  that triggered the brute-force rule 100002 in the last 10 minutes. This is
+  the dangerous case: the guessing worked. It maps to the "possible
+  compromise" verdict of scripts/demo.py and to playbook section 2.2.
+
+  Rule IDs 100002 (this repo), 100003 and 100004 (lab/dashboard/soclab-live.xml)
+  are taken, so this one uses 100005.
+  MITRE ATT&CK: T1110 Brute Force + T1078 Valid Accounts
+-->
+<group name="local,sshd,brute_force,">
+  <rule id="100005" level="13" timeframe="600">
+    <if_sid>5715</if_sid>
+    <if_matched_sid>100002</if_matched_sid>
+    <same_source_ip />
+    <description>SSH login succeeded from an IP that just triggered the brute-force rule (possible compromise).</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1078</id>
+    </mitre>
+    <group>authentication_success,</group>
+  </rule>
+</group>

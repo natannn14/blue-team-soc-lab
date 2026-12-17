@@ -1,4 +1,4 @@
-.PHONY: audit test analyze-sample demo
+.PHONY: audit test analyze-sample demo demo-scenarios triage
 
 audit:
 	python3 scripts/audit_hardening.py
@@ -11,3 +11,14 @@ analyze-sample:
 
 demo:
 	python3 scripts/demo.py
+
+# Same detection, four different outcomes: the verdict depends on what happened next.
+demo-scenarios:
+	python3 scripts/demo.py evidence/sample-auth.log
+	python3 scripts/demo.py evidence/scenario-compromise-auth.log
+	python3 scripts/demo.py evidence/scenario-typo-auth.log --expect-no-alert
+	python3 scripts/demo.py evidence/scenario-known-scanner-auth.log --known 198.51.100.20
+
+# Prioritize a Trivy JSON report by context: make triage SCAN=scan.json CONTEXT=context.json
+triage:
+	python3 scripts/triage_cves.py $(SCAN) --context $(CONTEXT)

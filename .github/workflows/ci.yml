@@ -19,3 +19,9 @@ jobs:
         run: |
           python scripts/analyze_capture.py evidence/sample-tcpdump.txt | tee /tmp/out.txt
           grep -q "Findings: 2" /tmp/out.txt && grep -q "long_dns_name" /tmp/out.txt
+      - name: Triage verdicts on the scenario logs
+        run: |
+          python scripts/demo.py evidence/sample-auth.log | grep -q "Verdict: ATTEMPT"
+          python scripts/demo.py evidence/scenario-compromise-auth.log | grep -q "Verdict: POSSIBLE COMPROMISE"
+          python scripts/demo.py evidence/scenario-typo-auth.log --expect-no-alert | grep -q "looks like a typo"
+          python scripts/demo.py evidence/scenario-known-scanner-auth.log --known 198.51.100.20 | grep -q "Verdict: KNOWN SOURCE"

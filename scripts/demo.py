@@ -6,6 +6,13 @@ detections/sigma-ssh-bruteforce.yml (>= 5 "Failed password" events from
 one source IP inside 5 minutes) and prints the alert a SOC analyst
 would triage.
 
+For every source IP that trips the rule it also gives a triage verdict
+(attempt, known source or possible compromise), because an alert is only
+the start of the work: what matters is whether a login then succeeded
+from the same address. Usage:
+
+    python3 scripts/demo.py [LOG] [--known IP,IP] [--expect-no-alert]
+
 This is an offline replay for a 1-command demo. It is NOT a live Wazuh
 manager: the live validation (custom rule 100002, level 10, alert in
 under 1 s) is documented in reports/phase4-siem-detection.md.
@@ -40,15 +47,21 @@ ACCEPTED = re.compile(
 )
 
 
+def _stamp(match):
+    # Syslog has no year. A fixed leap year keeps "Feb 29" parseable and avoids
+    # the strptime deprecation warning; only the ordering inside one log matters.
+    return datetime.strptime(
+        f"2000 {match['month']} {match['day']} {match['time']}", "%Y %b %d %H:%M:%S"
+    )
+
+
 def parse_events(lines):
     failures = defaultdict(list)
     successes = []
     for line in lines:
         match = FAILED.search(line)
         if match:
-            stamp = datetime.strptime(
-                f"{match['month']} {match['day']} {match['time']}", "%b %d %H:%M:%S"
-            )
+            stamp = _stamp(match)
             failures[match["ip"]].append((stamp, match["user"]))
             continue
         match = ACCEPTED.search(line)
@@ -66,9 +79,75 @@ def first_alert(events):
     return None
 
 
-def main(path=LOG_PATH):
+def parse_accepted(lines):
+    """Return [(timestamp, ip, user)] for every successful sshd login."""
+    accepted = []
+    for line in lines:
+        match = ACCEPTED.search(line)
+        if match:
+            stamp = _stamp(match)
+            accepted.append((stamp, match["ip"], match["user"]))
+    return accepted
+
+
+# Verdicts, from most to least urgent. They map to the decision guide in
+# playbooks/ir-ssh-bruteforce.md and to the cases in playbooks/triage-casebook.md.
+COMPROMISE = "POSSIBLE COMPROMISE"
+KNOWN_SOURCE = "KNOWN SOURCE"
+ATTEMPT = "ATTEMPT"
+NO_ALERT = "NO ALERT"
+
+
+def classify(events, accepted, known_ips=(), ip=None):
+    """Triage one source IP.
+
+    events    -- sorted [(timestamp, user)] of failed logins from the IP
+    accepted  -- [(timestamp, ip, user)] of every successful login in the log
+    known_ips -- sources already confirmed with their owner (admin, scanner)
+
+    Returns (verdict, severity, reason, next_action).
+
+    A success only counts when it comes from the SAME IP and AFTER the
+    threshold was reached: a success from another address says nothing about
+    this attacker, and a success before the failures is just a normal login.
+    """
+    hit = first_alert(events)
+    if not hit:
+        later = [a for a in accepted if a[1] == ip and a[0] >= events[-1][0]]
+        if later:
+            return (
+                NO_ALERT, "Info",
+                f"{len(events)} failure(s) then a login as {later[0][2]}: below threshold, looks like a typo",
+                "no action; do not open an incident",
+            )
+        return NO_ALERT, "Info", f"{len(events)} failure(s), below threshold", "no action"
+
+    _, fired_at, _ = hit
+    success = [a for a in accepted if a[1] == ip and a[0] >= fired_at]
+    if success:
+        when, _, user = success[0]
+        return (
+            COMPROMISE, "High",
+            f"login accepted for '{user}' at {when:%H:%M:%S}, after the threshold was reached",
+            "escalate now; isolate the host, kill the session, rotate credentials (playbook section 3)",
+        )
+    if ip in known_ips:
+        return (
+            KNOWN_SOURCE, "Low",
+            "threshold reached, but the source is on the confirmed-known list",
+            "confirm with the owner and tune the rule; do not block automatically",
+        )
+    return (
+        ATTEMPT, "Medium",
+        "threshold reached and no successful login from this source",
+        "block the source, keep watching for a success from it (playbook section 3)",
+    )
+
+
+def main(path=LOG_PATH, known_ips=(), expect_alert=True):
     lines = Path(path).read_text(encoding="utf-8").splitlines()
-    failures, successes = parse_events(lines)
+    failures, _ = parse_events(lines)
+    accepted = parse_accepted(lines)
 
     print("=== Blue Team SOC Lab - offline detection replay ===")
     print("Rule logic: >= 5 failed SSH logins / source IP / 5 min (T1110)")
@@ -77,9 +156,10 @@ def main(path=LOG_PATH):
     alerts = 0
     for ip, events in sorted(failures.items()):
         events.sort()
+        verdict, severity, reason, action = classify(events, accepted, known_ips, ip)
         hit = first_alert(events)
         if not hit:
-            print(f"[ok]    {ip}: {len(events)} failure(s), below threshold")
+            print(f"[ok]    {ip}: {reason}")
             continue
         alerts += 1
         start, fired_at, users = hit
@@ -87,19 +167,26 @@ def main(path=LOG_PATH):
         print(f"        {len(events)} failed logins, users tried: {', '.join(sorted(set(users)))}")
         print(f"        first failure {start:%H:%M:%S}, threshold reached {fired_at:%H:%M:%S}")
         print("        MITRE ATT&CK T1110 - live equivalent: Wazuh rule 100002 (level 10)")
+        print(f"        Verdict: {verdict} (severity {severity}) - {reason}")
+        print(f"        Next:    {action}")
 
-    print()
-    if successes:
-        print(f"Triage: {len(successes)} successful login(s) in the log - investigate first.")
-    else:
-        print("Triage: no successful login after the failures - containment per playbook.")
-
-    if alerts:
+    if alerts and expect_alert:
         print(f"\nResult: {alerts} alert(s) fired, as expected. Demo OK.")
         return 0
-    print("\nResult: no alert fired. Demo FAILED.")
+    if not alerts and not expect_alert:
+        print("\nResult: no alert fired, as expected. Demo OK.")
+        return 0
+    print(f"\nResult: {alerts} alert(s) fired, expected {'some' if expect_alert else 'none'}. Demo FAILED.")
     return 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else LOG_PATH))
+    args = sys.argv[1:]
+    known = ()
+    expect_alert = "--expect-no-alert" not in args
+    args = [a for a in args if a != "--expect-no-alert"]
+    if "--known" in args:
+        index = args.index("--known")
+        known = tuple(args[index + 1].split(","))
+        del args[index:index + 2]
+    sys.exit(main(args[0] if args else LOG_PATH, known, expect_alert))

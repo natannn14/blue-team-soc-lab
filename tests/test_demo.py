@@ -55,5 +55,91 @@ class DemoReplayTest(unittest.TestCase):
         self.assertEqual(successes, [("203.0.113.10", "deploy")])
 
 
+EVIDENCE = Path(__file__).resolve().parent.parent / "evidence"
+
+
+def verdict_for(log_name, ip, known=()):
+    """Run the same pipeline as main() on a scenario log and return the verdict."""
+    lines = (EVIDENCE / log_name).read_text(encoding="utf-8").splitlines()
+    failures, _ = demo.parse_events(lines)
+    accepted = demo.parse_accepted(lines)
+    return demo.classify(sorted(failures[ip]), accepted, known, ip)[0]
+
+
+class TriageVerdictTest(unittest.TestCase):
+    """The alert is only the start: the verdict depends on what happened next."""
+
+    def test_failures_only_is_an_attempt(self):
+        self.assertEqual(verdict_for("sample-auth.log", "203.0.113.10"), demo.ATTEMPT)
+
+    def test_success_from_same_ip_after_threshold_is_compromise(self):
+        verdict = verdict_for("scenario-compromise-auth.log", "203.0.113.45")
+        self.assertEqual(verdict, demo.COMPROMISE)
+
+    def test_success_from_another_ip_is_not_correlated(self):
+        # In the compromise log, 192.0.2.10 logs in normally. It must not make
+        # an unrelated attacker look compromised, nor the admin look like one.
+        lines = (EVIDENCE / "sample-auth.log").read_text(encoding="utf-8").splitlines()
+        lines.append(
+            "Dec  1 03:13:10 ubuntu sshd[1234]: Accepted publickey for deploy "
+            "from 192.0.2.10 port 40222 ssh2: ED25519 SHA256:abc123"
+        )
+        failures, _ = demo.parse_events(lines)
+        result = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(result[0], demo.ATTEMPT)
+
+    def test_success_before_the_failures_is_not_compromise(self):
+        lines = [
+            "Dec  1 03:00:00 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40000 ssh2",
+        ] + [failure(s) for s in (45, 47, 49, 52, 55)]
+        failures, _ = demo.parse_events(lines)
+        result = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(result[0], demo.ATTEMPT)
+
+    def test_typo_then_login_raises_no_alert(self):
+        self.assertEqual(verdict_for("scenario-typo-auth.log", "192.0.2.10"), demo.NO_ALERT)
+
+    def test_known_scanner_is_downgraded_but_not_hidden(self):
+        known = ("198.51.100.20",)
+        verdict = verdict_for("scenario-known-scanner-auth.log", "198.51.100.20", known)
+        self.assertEqual(verdict, demo.KNOWN_SOURCE)
+        # Without the owner's confirmation the same traffic is an attempt.
+        self.assertEqual(
+            verdict_for("scenario-known-scanner-auth.log", "198.51.100.20"), demo.ATTEMPT
+        )
+
+    def test_known_source_that_logs_in_is_still_escalated(self):
+        # Being on the known list must never hide a success after the failures.
+        lines = [failure(s, ip="198.51.100.20") for s in (1, 2, 3, 4, 5)]
+        lines.append(
+            "Dec  1 03:12:59 ubuntu sshd[1]: Accepted password for scanuser "
+            "from 198.51.100.20 port 33001 ssh2"
+        )
+        failures, _ = demo.parse_events(lines)
+        result = demo.classify(
+            sorted(failures["198.51.100.20"]),
+            demo.parse_accepted(lines),
+            ("198.51.100.20",),
+            "198.51.100.20",
+        )
+        self.assertEqual(result[0], demo.COMPROMISE)
+
+    def test_main_exit_codes_follow_the_expectation(self):
+        import contextlib
+        import io
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(demo.main(EVIDENCE / "sample-auth.log"), 0)
+            self.assertEqual(demo.main(EVIDENCE / "scenario-typo-auth.log"), 1)
+            self.assertEqual(
+                demo.main(EVIDENCE / "scenario-typo-auth.log", expect_alert=False), 0
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
