@@ -1,0 +1,16 @@
+#!/bin/sh
+# Fixed attack. Takes no input: attacker, target, user and attempt count are hardcoded.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+docker rm -f soclab-attacker >/dev/null 2>&1
+exec timeout -k 5 150 docker run --rm --init --name soclab-attacker \
+  --network soc-lab --ip 172.30.0.66 --memory 128m atacante bash -c '
+for i in {1..10}; do
+  out=$(sshpass -p "wrong$i" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+    -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o ConnectTimeout=5 vitima@172.30.0.10 true 2>&1)
+  case "$out" in
+    *"Permission denied"*) echo "$i denied" ;;
+    *"timed out"*)         echo "$i blocked" ;;
+    *)                     echo "$i error" ;;
+  esac
+  sleep 2
+done'
