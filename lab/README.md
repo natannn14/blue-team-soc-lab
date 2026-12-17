@@ -3,7 +3,7 @@
 The visitor types a short code, which becomes the SSH user (`lab-<code>`) of a real brute force against a disposable container, so they can find it in the raw `auth.log` and in the Wazuh alert. Wazuh raises rule 100004 (`dashboard/soclab-live.xml`), Active Response drops the attacker's IP for 120 seconds, and the dashboard shows each step.
 
 - `target/`: SSH target with a Wazuh 4.14.11 agent, on an `--internal` Docker network (`172.30.0.0/24`, target `.10`, attacker `.66`).
-- `dashboard/`: stdlib Python server + one HTML page. Runs unprivileged; sudo is limited to three root-owned scripts. Only the attack script takes input: the code, on stdin, validated as `[a-z0-9]{3,12}` by both the server and the script.
+- `dashboard/`: stdlib Python server + one HTML page. Runs unprivileged; It is not in the `wazuh` group (that group can write `ossec.conf`); sudo is limited to four root-owned scripts. Only the attack script takes input: the code, on stdin, validated as `[a-z0-9]{3,12}` by both the server and the script.
 
 Requires on the host: Wazuh manager 4.14.11 with `detections/wazuh-ssh-bruteforce.xml`, Docker, the `alvo` container, an `atacante` image (ubuntu:24.04 + `openssh-client sshpass`), and this in `ossec.conf`:
 

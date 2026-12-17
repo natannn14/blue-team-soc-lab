@@ -7,7 +7,7 @@ src=$(cd "$(dirname "$0")" && pwd)
 
 if [ "${1:-}" = "--remove" ]; then
   systemctl disable --now soclab-dashboard 2>/dev/null || true
-  rm -f /etc/systemd/system/soclab-dashboard.service /etc/sudoers.d/soclab /usr/local/sbin/soclab-attack /usr/local/sbin/soclab-firewall /usr/local/sbin/soclab-authlog
+  rm -f /etc/systemd/system/soclab-dashboard.service /etc/sudoers.d/soclab /usr/local/sbin/soclab-attack /usr/local/sbin/soclab-firewall /usr/local/sbin/soclab-authlog /usr/local/sbin/soclab-alerts
   rm -rf /opt/soclab
   userdel soclab 2>/dev/null || true
   systemctl daemon-reload
@@ -45,14 +45,15 @@ if ! cmp -s "$src/soclab-live.xml" "$rules" || ! grep -q '<rules_id>100002,10000
 fi
 
 id soclab >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin soclab
-usermod -aG wazuh soclab
+# Never in the wazuh group: that group can write ossec.conf. Alerts are read via soclab-alerts.
+gpasswd -d soclab wazuh >/dev/null 2>&1 || true
 install -d -m 755 /opt/soclab
 install -m 644 "$src/server.py" "$src/index.html" /opt/soclab/
-install -m 755 -o root -g root "$src/soclab-attack" "$src/soclab-firewall" "$src/soclab-authlog" /usr/local/sbin/
+install -m 755 -o root -g root "$src/soclab-attack" "$src/soclab-firewall" "$src/soclab-authlog" "$src/soclab-alerts" /usr/local/sbin/
 
-# The web process may run exactly these three root-owned scripts, nothing else.
+# The web process may run exactly these four root-owned scripts, nothing else.
 tmp=$(mktemp)
-echo 'soclab ALL=(root) NOPASSWD: /usr/local/sbin/soclab-attack, /usr/local/sbin/soclab-firewall, /usr/local/sbin/soclab-authlog' > "$tmp"
+echo 'soclab ALL=(root) NOPASSWD: /usr/local/sbin/soclab-attack, /usr/local/sbin/soclab-firewall, /usr/local/sbin/soclab-authlog, /usr/local/sbin/soclab-alerts' > "$tmp"
 visudo -cf "$tmp"
 install -m 440 -o root -g root "$tmp" /etc/sudoers.d/soclab
 rm -f "$tmp"

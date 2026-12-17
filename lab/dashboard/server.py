@@ -14,7 +14,7 @@ from pathlib import Path
 ATTACK = shlex.split(os.environ.get("SOCLAB_ATTACK", "sudo -n /usr/local/sbin/soclab-attack"))
 FIREWALL = shlex.split(os.environ.get("SOCLAB_FIREWALL", "sudo -n /usr/local/sbin/soclab-firewall"))
 AUTHLOG = shlex.split(os.environ.get("SOCLAB_AUTHLOG", "sudo -n /usr/local/sbin/soclab-authlog"))
-ALERTS = Path(os.environ.get("SOCLAB_ALERTS", "/var/ossec/logs/alerts/alerts.json"))
+ALERTS = shlex.split(os.environ.get("SOCLAB_ALERTS", "sudo -n /usr/local/sbin/soclab-alerts"))
 BIND = os.environ.get("SOCLAB_BIND", "0.0.0.0")
 PORT = int(os.environ.get("SOCLAB_PORT", "8080"))
 COOLDOWN = int(os.environ.get("SOCLAB_COOLDOWN", "310"))  # > the rule's 300s window
@@ -25,7 +25,7 @@ lock = threading.Lock()
 state = {"running": False, "attempts": [], "alert": None, "blocked": False,
          "firewall_ok": False, "events": [], "error": None}
 # Raw evidence for the current run. The visitor code is only shown to whoever typed it.
-run = {"code": None, "token": None, "before": set(), "log": [], "alert_raw": None,
+run = {"code": None, "token": None, "before": set(), "alerts_before": set(), "log": [], "alert_raw": None,
        "iptables": "", "iptables_blocked": ""}
 ready_at = 0.0
 
@@ -103,46 +103,54 @@ def watch_firewall():
         time.sleep(1.5)
 
 
-def watch_alerts():
-    f, inode = None, None
-    while True:
+def find_alert(code):
+    try:
+        r = subprocess.run(ALERTS, capture_output=True, text=True, errors="replace", timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    for line in reversed(r.stdout.splitlines()):
+        if line in run["alerts_before"]:
+            continue
         try:
-            st = ALERTS.stat()
-            if f is None or st.st_ino != inode or st.st_size < f.tell():
-                first = f is None and inode is None
-                if f:
-                    f.close()
-                f = ALERTS.open("rb")
-                inode = os.fstat(f.fileno()).st_ino
-                if first:
-                    f.seek(0, os.SEEK_END)
-            while True:
-                pos = f.tell()
-                line = f.readline()
-                if not line.endswith(b"\n"):
-                    f.seek(pos)
-                    break
-                try:
-                    a = json.loads(line)
-                except ValueError:
+            a = json.loads(line)
+        except ValueError:
+            continue
+        if (a.get("rule", {}).get("id") == "100004"
+                and a.get("data", {}).get("srcip") == ATTACKER_IP
+                and re.search(rf"\blab-{code}\b", a.get("full_log", ""))):
+            return a
+    return None
+
+
+def read_alert_lines():
+    try:
+        r = subprocess.run(ALERTS, capture_output=True, text=True, errors="replace", timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return set(r.stdout.splitlines())
+
+
+def watch_alerts():
+    while True:
+        with lock:
+            code = run["code"]
+            waiting = code and state["alert"] is None and (state["running"] or state["blocked"])
+        a = find_alert(code) if waiting else None
+        if a:
+            rule = a["rule"]
+            alert = {"id": rule["id"], "level": rule.get("level"),
+                     "description": rule.get("description"),
+                     "mitre": ", ".join(rule.get("mitre", {}).get("id", [])),
+                     "srcip": ATTACKER_IP}
+            with lock:
+                if run["code"] != code:
                     continue
-                rule = a.get("rule", {})
-                if rule.get("id") == "100004" and a.get("data", {}).get("srcip") == ATTACKER_IP:
-                    with lock:
-                        code = run["code"]
-                    if not code or not re.search(rf"\blab-{code}\b", a.get("full_log", "")):
-                        continue
-                    alert = {"id": rule["id"], "level": rule.get("level"),
-                             "description": rule.get("description"),
-                             "mitre": ", ".join(rule.get("mitre", {}).get("id", [])),
-                             "srcip": ATTACKER_IP}
-                    with lock:
-                        state["alert"] = alert
-                        run["alert_raw"] = {k: a[k] for k in ("timestamp", "rule", "agent", "data", "full_log", "previous_output") if k in a}
-                    event("alert", f"Wazuh rule 100004 fired (level {alert['level']})")
-        except OSError:
-            pass
-        time.sleep(0.5)
+                state["alert"] = alert
+                run["alert_raw"] = {k: a[k] for k in ("timestamp", "rule", "agent", "data", "full_log", "previous_output") if k in a}
+            event("alert", f"Wazuh rule 100004 fired (level {alert['level']})")
+        time.sleep(1)
 
 
 def run_attack(code):
@@ -174,12 +182,13 @@ def run_attack(code):
 
 def start(code):
     before = set(read_authlog() or ())
+    alerts_before = read_alert_lines()
     with lock:
         if state["running"] or state["blocked"] or time.time() < ready_at or not state["firewall_ok"]:
             return None
         token = secrets.token_urlsafe(16)
         state.update(running=True, attempts=[], alert=None, events=[], error=None)
-        run.update(code=code, token=token, before=before, log=[], alert_raw=None, iptables_blocked="")
+        run.update(code=code, token=token, before=before, alerts_before=alerts_before, log=[], alert_raw=None, iptables_blocked="")
     threading.Thread(target=run_attack, args=(code,), daemon=True).start()
     return token
 
