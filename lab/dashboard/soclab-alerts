@@ -1,0 +1,8 @@
+#!/bin/sh
+# Read-only: prints the latest lab alerts (rule 100004). Takes no input.
+# Exists so the dashboard never needs to be in the wazuh group, which can write to /var/ossec/etc.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+f=/var/ossec/logs/alerts/alerts.json
+[ -r "$f" ] || exit 1
+tail -n 2000 "$f" | grep -F '"id":"100004"' | tail -n 20
+exit 0
