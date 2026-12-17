@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOC Lab ao vivo</title>
+<style>
+  :root { --bg:#0b0f14; --card:#131a23; --line:#243041; --txt:#e6edf3; --dim:#8b9aab; --red:#ff5d5d; --amber:#ffb340; --green:#3ddc84; }
+  * { box-sizing:border-box; margin:0 }
+  body { background:var(--bg); color:var(--txt); font:16px/1.5 system-ui,sans-serif; padding:32px 16px }
+  main { max-width:920px; margin:auto; display:grid; gap:16px }
+  h1 { font-size:24px } p.sub { color:var(--dim) }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px }
+  .label { color:var(--dim); font-size:12px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px }
+  button { width:100%; padding:16px; border:0; border-radius:10px; background:var(--red); color:#fff; font-size:17px; font-weight:600; cursor:pointer }
+  button:disabled { background:var(--line); color:var(--dim); cursor:not-allowed }
+  .steps { display:grid; grid-template-columns:repeat(4,1fr); gap:8px }
+  .step { border:1px solid var(--line); border-radius:10px; padding:12px 8px; text-align:center; color:var(--dim); transition:.3s }
+  .step.on { color:var(--txt); border-color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent) }
+  .dots { display:grid; grid-template-columns:repeat(10,1fr); gap:6px }
+  .dot { aspect-ratio:1; border-radius:8px; border:1px solid var(--line); display:grid; place-items:center; color:var(--dim); transition:.3s }
+  .dot.denied { background:var(--amber); color:#000 } .dot.blocked { background:var(--green); color:#000 } .dot.error { background:var(--red); color:#fff }
+  .legend { color:var(--dim); font-size:13px; margin-top:10px }
+  #log { list-style:none; padding:0; font:13px/1.9 ui-monospace,monospace; min-height:3em }
+  #log time { color:var(--dim); margin-right:10px }
+  #log .alert { color:var(--amber) } #log .block,#log .unblock { color:var(--green) } #log .error { color:var(--red) }
+  #alert { font:13px/1.7 ui-monospace,monospace; white-space:pre-wrap; color:var(--dim) }
+  @media (max-width:560px) { .steps { grid-template-columns:repeat(2,1fr) } .dots { grid-template-columns:repeat(5,1fr) } }
+</style>
+<main>
+  <header>
+    <h1>SOC Lab ao vivo</h1>
+    <p class="sub">Um ataque real de força bruta SSH contra um alvo isolado. O Wazuh detecta e bloqueia o IP sozinho.</p>
+  </header>
+  <button id="go" disabled>Conectando...</button>
+  <div class="card steps">
+    <div class="step" id="s1" style="--c:var(--red)">1. Ataque</div>
+    <div class="step" id="s2" style="--c:var(--amber)">2. Detecção</div>
+    <div class="step" id="s3" style="--c:var(--green)">3. Bloqueio</div>
+    <div class="step" id="s4" style="--c:var(--green)">4. Desbloqueio</div>
+  </div>
+  <div class="card">
+    <div class="label">Tentativas de login</div>
+    <div class="dots" id="dots"></div>
+    <div class="legend">Amarelo: chegou no SSH e a senha foi recusada. Verde: barrado no firewall.</div>
+  </div>
+  <div class="card"><div class="label">Alerta do Wazuh</div><div id="alert">Nenhum alerta ainda.</div></div>
+  <div class="card"><div class="label">Linha do tempo (horário do servidor)</div><ul id="log"></ul></div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const dots = Array.from({length:10}, (_, i) => {
+    const d = document.createElement('div'); d.className = 'dot'; d.textContent = i + 1;
+    $('dots').appendChild(d); return d;
+  });
+  function render(s) {
+    const b = $('go');
+    b.disabled = s.running || s.blocked || s.cooldown > 0 || !s.firewall_ok;
+    b.textContent = !s.firewall_ok ? 'Alvo indisponível'
+      : s.running ? 'Ataque em andamento...'
+      : s.blocked ? 'IP bloqueado, aguardando expirar...'
+      : s.cooldown > 0 ? `Disponível de novo em ${s.cooldown}s`
+      : 'Atacar';
+    const kinds = new Set(s.events.map(e => e.kind));
+    $('s1').classList.toggle('on', s.running || s.attempts.length > 0);
+    $('s2').classList.toggle('on', !!s.alert);
+    $('s3').classList.toggle('on', kinds.has('block'));
+    $('s4').classList.toggle('on', kinds.has('unblock'));
+    dots.forEach((d, i) => d.className = 'dot ' + (s.attempts[i] || ''));
+    $('alert').textContent = s.alert
+      ? `rule     ${s.alert.id} (level ${s.alert.level})\nevento   ${s.alert.description}\nMITRE    ${s.alert.mitre}\nsrc ip   ${s.alert.srcip}`
+      : 'Nenhum alerta ainda.';
+    $('log').replaceChildren(...s.events.map(e => {
+      const li = document.createElement('li'), t = document.createElement('time');
+      li.className = e.kind; t.textContent = e.t; li.append(t, e.text); return li;
+    }));
+  }
+  async function poll() {
+    try { render(await (await fetch('/api/state', {cache:'no-store'})).json()); }
+    catch { $('go').disabled = true; $('go').textContent = 'Servidor offline'; }
+    setTimeout(poll, 1000);
+  }
+  $('go').onclick = () => {
+    $('go').disabled = true;
+    fetch('/api/attack', {method:'POST', headers:{'X-SOC-Lab':'1'}});
+  };
+  poll();
+</script>
+</html>

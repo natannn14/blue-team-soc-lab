@@ -1,0 +1,4 @@
+#!/bin/sh
+# Read-only: prints the target's INPUT rules. Takes no input.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+exec timeout 10 docker exec alvo iptables -S INPUT
