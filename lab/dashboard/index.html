@@ -23,6 +23,17 @@
   button { min-width:232px; min-height:48px; padding:10px 20px; border:1px solid transparent; border-radius:8px; background:var(--red); color:#fff; font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation; font-variant-numeric:tabular-nums; transition:background-color .15s }
   button:hover:not(:disabled) { background:#9f2c2c }
   button:focus-visible, a:focus-visible { outline:3px solid var(--blue); outline-offset:2px }
+  .start { display:flex; gap:8px; align-items:end; flex-wrap:wrap }
+  .start label { display:grid; gap:4px; font-size:14px; font-weight:700 }
+  input { min-height:48px; width:190px; padding:10px 12px; border:1px solid #8a97a4; border-radius:8px; background:#fff; color:var(--txt); font:16px ui-monospace,monospace }
+  input:focus-visible, summary:focus-visible { outline:3px solid var(--blue); outline-offset:2px }
+  input:disabled { background:#eceff2 }
+  #msg { color:var(--red); font-size:14px; width:100% } #msg:empty { display:none }
+  .proof { display:grid; gap:10px }
+  .proof h3 { margin-bottom:4px }
+  .proof p { color:var(--dim); font-size:14px; margin-bottom:12px; max-width:78ch }
+  .proof pre { background:#1d2933; color:#d9e2ea; border-radius:8px; padding:12px; font:12.5px/1.6 ui-monospace,monospace; max-height:280px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere }
+  .proof mark { background:var(--amber); color:#2b2100; border-radius:3px }
   button:disabled { background:#eceff2; border-color:var(--line); color:var(--dim); cursor:not-allowed }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px 20px; min-width:0 }
   .kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:10px }
@@ -56,7 +67,7 @@
   .how { padding-left:20px; display:grid; gap:10px }
   footer { margin-top:28px; color:var(--dim); font-size:14px }
   @media (max-width:900px) { .kpis { grid-template-columns:repeat(2,1fr) } .kpi:last-child { grid-column:1/-1 } .grid { grid-template-columns:1fr } }
-  @media (max-width:560px) { header button { width:100% } .dots { grid-template-columns:repeat(5,1fr) } .dot { height:84px } .kpi b { font-size:32px } }
+  @media (max-width:560px) { .start, .start label, input, header button { width:100% } .dots { grid-template-columns:repeat(5,1fr) } .dot { height:84px } .kpi b { font-size:32px } }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
 </style>
 <div class="wrap">
@@ -65,7 +76,13 @@
       <h1>SOC Lab ao vivo</h1>
       <p>Força bruta SSH de verdade contra um alvo isolado. O Wazuh detecta o ataque e bloqueia o IP sozinho.</p>
     </div>
-    <button id="go" disabled>Conectando…</button>
+    <form class="start" id="form" novalidate>
+      <label>Seu código de prova
+        <input id="code" name="code" placeholder="ex.: ana42" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+      <button id="go" disabled>Conectando…</button>
+      <p id="msg" role="alert"></p>
+    </form>
   </header>
   <main>
     <h2>Última simulação</h2>
@@ -92,11 +109,18 @@
         <h3>Linha do tempo</h3>
         <ol class="steps">
           <li id="s-info" style="--c:var(--red)"><strong>Ataque iniciado <time></time></strong><small>10 logins com senha errada, do mesmo IP</small></li>
-          <li id="s-alert" style="--c:var(--amber)"><strong>Ataque detectado <time></time></strong><small>5 falhas em 5 minutos disparam a regra 100002</small></li>
+          <li id="s-alert" style="--c:var(--amber)"><strong>Ataque detectado <time></time></strong><small>5 falhas em 5 minutos disparam a regra 100004</small></li>
           <li id="s-block" style="--c:var(--green)"><strong>IP bloqueado <time></time></strong><small>Active Response cria um DROP no firewall do alvo</small></li>
           <li id="s-unblock" style="--c:var(--blue)"><strong>IP desbloqueado <time></time></strong><small>O bloqueio expira sozinho em cerca de 2 minutos</small></li>
         </ol>
       </div>
+    </div>
+
+    <h2>Prova de que é real</h2>
+    <div class="proof">
+      <div class="card"><h3>auth.log do alvo</h3><p id="hint"></p><pre id="r-log" translate="no"></pre></div>
+      <div class="card"><h3>Alerta bruto do Wazuh</h3><p>O JSON do alerts.json do manager, sem edição além de selecionar os campos.</p><pre id="r-alert" translate="no"></pre></div>
+      <div class="card"><h3>Firewall do alvo agora</h3><p>Saída de <code>iptables -S INPUT</code>. A linha DROP aparece no bloqueio e some quando ele expira.</p><pre id="r-fw" translate="no"></pre></div>
     </div>
 
     <h2>Por dentro</h2>
@@ -114,9 +138,9 @@
       <div class="card">
         <h3>Como funciona</h3>
         <ol class="how">
-          <li>Um container atacante tenta entrar por SSH em um container alvo, numa rede Docker isolada.</li>
+          <li>Você escolhe um código. Um container atacante tenta entrar por SSH como <code>lab-&lt;código&gt;</code> em um alvo numa rede Docker isolada.</li>
           <li>O agente do Wazuh no alvo envia o <code>auth.log</code> para o manager.</li>
-          <li>A regra 100002 correlaciona 5 falhas do mesmo IP (T1110, Brute Force).</li>
+          <li>A regra 100004 correlaciona 5 falhas do mesmo IP (T1110, Brute Force).</li>
           <li>O Active Response roda <code>firewall-drop</code> no alvo por 120 segundos.</li>
         </ol>
       </div>
@@ -136,6 +160,25 @@
   });
   const secs = t => t.split(':').reduce((a, x) => a * 60 + +x, 0);
   const since = (a, b) => a && b ? ((secs(b.t) - secs(a.t) + 86400) % 86400) + '\u00a0s' : '–';
+  let token = '';
+  try { token = sessionStorage.getItem('soclab-run') || ''; } catch {}
+  function pre(el, text, empty, code) {
+    const v = text || empty, key = v + '|' + (code || '');
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    if (!code) { el.textContent = v; return; }
+    const tag = 'lab-' + code, parts = v.split(tag), out = [parts[0]];
+    parts.slice(1).forEach(p => { const m = document.createElement('mark'); m.textContent = tag; out.push(m, p); });
+    el.replaceChildren(...out);
+  }
+  function proof(s) {
+    set($('hint'), s.code
+      ? `Procure por lab-${s.code}: é o código que você digitou, escrito agora pelo sshd. Depois do bloqueio não entra linha nova.`
+      : 'Digite um código, rode o ataque e ele aparece aqui, escrito pelo sshd. O código de outros visitantes fica oculto.');
+    pre($('r-log'), s.raw.authlog, 'Sem linhas ainda.', s.code);
+    pre($('r-alert'), s.raw.alert, 'Sem alerta ainda.', s.code);
+    pre($('r-fw'), s.raw.iptables, 'Sem regras de bloqueio.');
+  }
   const icon = {denied:'✕', blocked:'⊘', error:'!'};
   function story(s, ev) {
     if (!s.firewall_ok) return 'O alvo está indisponível agora. Tente de novo em alguns minutos.';
@@ -151,6 +194,8 @@
   function render(s) {
     const b = $('go'), ev = {};
     s.events.forEach(e => ev[e.kind] = e);
+    $('code').disabled = s.running || s.blocked || s.cooldown > 0 || !s.firewall_ok;
+    proof(s);
     b.disabled = s.running || s.blocked || s.cooldown > 0 || !s.firewall_ok;
     set(b, !s.firewall_ok ? 'Alvo indisponível'
       : s.running ? 'Ataque em andamento…'
@@ -184,13 +229,26 @@
     }
   }
   async function poll() {
-    try { render(await (await fetch('/api/state', {cache:'no-store'})).json()); }
+    try { render(await (await fetch('/api/state', {cache:'no-store', headers:{'X-SOC-Run': token}})).json()); }
     catch { $('go').disabled = true; set($('go'), 'Servidor offline'); set($('now'), 'Sem conexão com o servidor do lab. Recarregue a página em alguns minutos.'); }
     setTimeout(poll, 1000);
   }
-  $('go').onclick = () => {
-    $('go').disabled = true;
-    fetch('/api/attack', {method:'POST', headers:{'X-SOC-Lab':'1'}}).catch(() => {});
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('code').value.trim().toLowerCase();
+    if (!/^[a-z0-9]{3,12}$/.test(code)) {
+      set($('msg'), 'Use de 3 a 12 letras ou números, sem espaço nem acento. Ex.: ana42');
+      $('code').focus(); return;
+    }
+    set($('msg'), ''); $('go').disabled = true;
+    try {
+      const r = await fetch('/api/attack', {method:'POST', headers:{'X-SOC-Lab':'1', 'Content-Type':'application/json'}, body: JSON.stringify({code})});
+      if (r.ok) {
+        token = (await r.json()).token;
+        try { sessionStorage.setItem('soclab-run', token); } catch {}
+      } else if (r.status === 409) set($('msg'), 'Outra simulação começou agora. Espere o botão liberar.');
+      else set($('msg'), 'O servidor recusou o pedido. Recarregue a página.');
+    } catch { set($('msg'), 'Sem conexão com o servidor. Tente de novo.'); }
   };
   poll();
 </script>

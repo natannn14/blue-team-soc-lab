@@ -1,0 +1,4 @@
+#!/bin/sh
+# Read-only: prints the end of the target's auth.log. Takes no input.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+exec timeout 10 docker exec alvo tail -n 400 /var/log/auth.log
