@@ -8,6 +8,18 @@
 ![NIST](https://img.shields.io/badge/NIST-SP%20800--61-green)
 ![CIS](https://img.shields.io/badge/CIS-Controls-orange)
 
+## 🔴 Try it live: [srv-npc.tail0651a6.ts.net](https://srv-npc.tail0651a6.ts.net)
+
+Click **Simular ataque** and watch a real SSH brute force get detected by Wazuh
+on the 5th failed login and blocked by Active Response. Nothing to install.
+It runs on a home server, so it may occasionally be offline.
+
+[![Live dashboard after a real run: 10 attempts, 5 reached SSH, 5 dropped at the firewall](evidence/phase5-live-dashboard.png)](https://srv-npc.tail0651a6.ts.net)
+
+How it is built: [`lab/`](lab/)
+
+---
+
 Hands-on lab that simulates **Tier 1 SOC / Blue Team** work: automated
 Linux hardening, vulnerability triage beyond raw CVSS, and detection
 and response documentation for SSH brute-force attacks.
