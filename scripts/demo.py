@@ -24,12 +24,20 @@ THRESHOLD = 5
 WINDOW = timedelta(minutes=5)
 LOG_PATH = Path(__file__).resolve().parent.parent / "evidence" / "sample-auth.log"
 
-FAILED = re.compile(
+# The username is attacker-controlled and may contain spaces, "from <ip>" or
+# "Accepted ...". Both patterns are anchored to the syslog header and to the end
+# of the line, so only the text sshd itself writes decides the event type and IP.
+HEADER = (
     r"^(?P<month>\w{3})\s+(?P<day>\d{1,2})\s+(?P<time>\d{2}:\d{2}:\d{2})\s+\S+\s+"
-    r"sshd\[\d+\]: Failed password for (?:invalid user )?(?P<user>\S+) "
-    r"from (?P<ip>\S+) port \d+"
+    r"sshd\[\d+\]: "
 )
-ACCEPTED = re.compile(r"Accepted \S+ for (?P<user>\S+) from (?P<ip>\S+) port \d+")
+FAILED = re.compile(
+    HEADER + r"Failed password for (?:invalid user )?(?P<user>.+) "
+    r"from (?P<ip>\S+) port \d+ ssh2$"
+)
+ACCEPTED = re.compile(
+    HEADER + r"Accepted \S+ for (?P<user>\S+) from (?P<ip>\S+) port \d+ ssh2(?:: .*)?$"
+)
 
 
 def parse_events(lines):

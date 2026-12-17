@@ -39,7 +39,7 @@ the test suite on creation. Or locally, no dependencies beyond Python 3.10+:
 
 ```bash
 make demo   # offline replay: sample auth log -> T1110 alert + triage
-make test   # 15 unit tests
+make test   # 18 unit tests
 ```
 
 ![Wazuh alert 100002 - SSH brute force, level 10](evidence/phase4-wazuh-alert-100002.png)
@@ -59,7 +59,7 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (15 unit tests) |
+| Python automation and testing | `tests/` (18 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
@@ -136,7 +136,7 @@ Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewa
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 15 unit tests
+make test                                   # 18 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
