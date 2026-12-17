@@ -44,6 +44,12 @@ def watch_firewall():
                 state["blocked"] = blocked
         if ok and blocked != was:
             if blocked:
+                # alerts.json can lag the firewall by a second; keep the timeline causal
+                for _ in range(20):
+                    with lock:
+                        if state["alert"] or not state["running"]:
+                            break
+                    time.sleep(0.5)
                 event("block", f"Active Response: DROP {ATTACKER_IP} on the target firewall")
             else:
                 event("unblock", f"Block expired: {ATTACKER_IP} removed from the firewall")
