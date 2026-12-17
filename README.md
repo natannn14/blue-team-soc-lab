@@ -38,8 +38,9 @@ and response documentation for SSH brute-force attacks.
 the test suite on creation. Or locally, no dependencies beyond Python 3.10+:
 
 ```bash
-make demo   # offline replay: sample auth log -> T1110 alert + triage
-make test   # 18 unit tests
+make demo            # offline replay: sample auth log -> T1110 alert + triage verdict
+make demo-scenarios  # same detection, four outcomes: attempt, compromise, typo, known scanner
+make test   # 51 unit tests
 ```
 
 ![Wazuh alert 100002 - SSH brute force, level 10](evidence/phase4-wazuh-alert-100002.png)
@@ -48,6 +49,7 @@ make test   # 18 unit tests
 [Wazuh rule 100002](detections/wazuh-ssh-bruteforce.xml) ·
 [Sigma rule](detections/sigma-ssh-bruteforce.yml) ·
 [IR playbook](playbooks/ir-ssh-bruteforce.md) ·
+[Triage casebook](playbooks/triage-casebook.md) ·
 [Phase 3 capture report](reports/phase3-network-analysis.md) ·
 [Interview walkthrough](docs/interview-walkthrough.md)
 
@@ -59,9 +61,10 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (18 unit tests) |
-| Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` |
+| Python automation and testing | `tests/` (51 unit tests) |
+| Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` (simulated exercise), `scripts/triage_cves.py` over Trivy JSON |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
+| Alert triage and escalation | Decision guide in the playbook, `playbooks/triage-casebook.md`, verdicts in `scripts/demo.py` |
 | Detection engineering (MITRE ATT&CK) | `detections/` — rule, test case, false-positive tuning |
 | Log analysis | `evidence/sample-auth.log`, timeline in the playbook |
 | Network analysis (tcpdump) | Live Fedora capture 2026-12-12: `reports/phase3-network-analysis.md`, `evidence/phase3-capture-summary.txt` |
@@ -81,6 +84,8 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 - **Judgment call:** `PermitRootLogin prohibit-password` counts as a
   pass, because key-only root login is secure. `Match` blocks are not
   treated as global defaults.
+- **Scope:** six checks. It is a teaching tool, not a replacement for a
+  full benchmark scanner such as Lynis, OpenSCAP or CIS-CAT.
 - **Evidence:** screenshot below, tests in `tests/`.
 
 ![Linux hardening audit evidence](evidence/01-python-hardening-audit.png)
@@ -91,8 +96,11 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 - **Finding:** CVE-2024-5535 (CVSS 9.1, public PoC, internet-facing)
   prioritized **P1 immediate**; CVE-2023-5363 (CVSS 7.5, internal,
   no active exploit) as **P2** for the maintenance window.
-- **Remediation & validation (planned):** base-image upgrade; validation
-  is pending a Trivy rescan.
+- **Method:** explicit rules in the report, implemented in
+  `scripts/triage_cves.py` (reads Trivy JSON, records the image digest,
+  and lets context raise a priority but never lower it).
+- **Status:** the two CVEs and their context are a **simulated exercise**.
+  The real scan of the lab image, the fix and the rescan are the open item.
 - **Evidence:** `reports/cve-assessment.md`, with reproduce commands.
 
 ### 3. SSH Brute-Force Detection & Response — T1110
@@ -104,6 +112,12 @@ Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
   (NAT, forgotten passwords) documented.
 - **Response:** NIST SP 800-61 playbook covering triage (did any login
   succeed?), containment, eradication, recovery, and lessons learned.
+- **Triage:** the alert is only the start. `scripts/demo.py` returns a
+  different verdict for the same detection depending on what happened
+  next: *attempt* (block), *possible compromise* (a login succeeded from the
+  same IP, escalate), *no alert* (a typo) or *known source* (confirm with the
+  owner). `playbooks/triage-casebook.md` works five fictional cases
+  through the same seven questions.
 - **Evidence:** `playbooks/ir-ssh-bruteforce.md`,
   `reports/phase4-siem-detection.md`,
   `evidence/phase4-wazuh-alert-100002.png`.
@@ -136,7 +150,7 @@ Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewa
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 18 unit tests
+make test                                   # 51 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
@@ -169,6 +183,19 @@ Summary: 6 PASS / 0 WARN out of 6 checks
   SSH login, with no successful login. Evidence in
   `reports/phase4-siem-detection.md` and
   `evidence/phase4-wazuh-alert-100002.png`.
+- [x] **Phase 5 — Live demo: detect and block**
+  Completed 2026-12-16: Wazuh and a disposable SSH target on a home
+  server, Active Response drops the attacker's IP after rule `100002`
+  fires. The live dashboard is linked at the top; how it is built is in
+  [`lab/`](lab/).
+- [x] **Phase 6 — Triage maturity**
+  Completed 2026-12-17: verdicts for attempt vs compromise, decision
+  guide, casebook, context-based CVE prioritization, and tests that keep
+  the docs and the code in step.
+- [ ] **Open:** real Trivy scan and rescan of the lab image
+  (`reports/cve-assessment.md`, section 5); validate the proposed
+  "login succeeded after brute force" rule `100005` with `wazuh-logtest`
+  (`detections/README.md`).
 
 ## Repository Structure
 
@@ -182,13 +209,18 @@ blue-team-soc-lab/
 │   ├── audit_hardening.py
 │   ├── analyze_capture.py
 │   ├── demo.py
+│   ├── triage_cves.py
 │   └── simulate_ssh_failures.sh
 ├── tests/
 ├── detections/
 │   ├── README.md
 │   ├── sigma-ssh-bruteforce.yml
-│   └── wazuh-ssh-bruteforce.xml
-├── playbooks/ir-ssh-bruteforce.md
+│   ├── wazuh-ssh-bruteforce.xml
+│   └── wazuh-ssh-bruteforce-then-success.xml   # proposed, not validated
+├── lab/                                        # live demo (Phase 5)
+├── playbooks/
+│   ├── ir-ssh-bruteforce.md
+│   └── triage-casebook.md
 ├── reports/
 │   ├── cve-assessment.md
 │   ├── phase3-network-analysis.md
@@ -202,6 +234,7 @@ blue-team-soc-lab/
     ├── phase3-capture-summary.txt
     ├── phase4-wazuh-alert-100002.png
     ├── sample-auth.log
+    ├── scenario-*.log               # compromise, typo, known scanner
     └── sample-tcpdump.txt
 ```
 
@@ -212,4 +245,9 @@ addresses (RFC 5737). No third-party systems were tested.
 
 ## Limitations
 
-Phase 4 was validated with a simulated attack from the same host that was the target, and the SIEM host has no fixed IP. Detection rules are lab-tested, not production-tuned.
+- **The CVE assessment is a simulated exercise.** Its two findings and their context are scenario assumptions; no scanner output is attached yet.
+- **The hardening audit is six checks**, not a full CIS benchmark.
+- **Phase 4** was validated with an attack from the same host that was the target, and the SIEM host had no fixed IP. In the live demo the attacker is a container on an isolated Docker network, not an internet source.
+- **Detection rules are lab-tested, not production-tuned.** The proposed rule `100005` has not been validated in Wazuh.
+- **The triage cases are fictional** and use invented numbers; they show reasoning, not operational experience.
+- The live demo runs on a home server and may be offline.

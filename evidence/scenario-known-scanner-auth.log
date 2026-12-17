@@ -1,0 +1,9 @@
+# Illustrative scenario: the internal vulnerability scanner with a stale credential.
+# 198.51.100.20 is a TEST-NET documentation address (RFC 5737). Run it with
+# --known 198.51.100.20 after confirming the scanner IP with its owner.
+Dec  1 01:00:02 ubuntu sshd[3001]: Failed password for scanuser from 198.51.100.20 port 33001 ssh2
+Dec  1 01:00:03 ubuntu sshd[3001]: Failed password for scanuser from 198.51.100.20 port 33002 ssh2
+Dec  1 01:00:04 ubuntu sshd[3001]: Failed password for scanuser from 198.51.100.20 port 33003 ssh2
+Dec  1 01:00:05 ubuntu sshd[3001]: Failed password for scanuser from 198.51.100.20 port 33004 ssh2
+Dec  1 01:00:06 ubuntu sshd[3001]: Failed password for scanuser from 198.51.100.20 port 33005 ssh2
+Dec  1 01:00:07 ubuntu sshd[3001]: Failed password for scanuser from 198.51.100.20 port 33006 ssh2

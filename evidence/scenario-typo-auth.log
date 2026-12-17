@@ -1,0 +1,7 @@
+# Illustrative scenario: a user who mistypes a password, then logs in.
+# 192.0.2.10 is a TEST-NET documentation address (RFC 5737). Expected result:
+# no alert and no incident (3 failures, below the threshold of 5).
+Dec  1 09:01:12 ubuntu sshd[2100]: Failed password for deploy from 192.0.2.10 port 40301 ssh2
+Dec  1 09:01:19 ubuntu sshd[2100]: Failed password for deploy from 192.0.2.10 port 40301 ssh2
+Dec  1 09:01:27 ubuntu sshd[2100]: Failed password for deploy from 192.0.2.10 port 40301 ssh2
+Dec  1 09:01:41 ubuntu sshd[2100]: Accepted password for deploy from 192.0.2.10 port 40301 ssh2

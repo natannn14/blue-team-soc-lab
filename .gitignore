@@ -1,6 +1,9 @@
 __pycache__/
 *.py[cod]
 *.log
+# Sanitized sample and scenario logs (TEST-NET addresses) are evidence, keep them
+!evidence/sample-auth.log
+!evidence/scenario-*.log
 .venv/
 venv/
 .env
