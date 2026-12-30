@@ -56,6 +56,38 @@ make test   # 51 unit tests
 **Author:** [Natã Borges](https://github.com/natannn14) · Goiânia, Brazil ·
 Computer Engineering, IF Goiano · Targeting SOC / Blue Team roles
 
+## The problem this solves
+
+A brute-force alert nobody sees in time is the same as no alert. Junior SOC work is mostly this: tell a real attack from noise, write down what happened, and escalate with context instead of forwarding a raw alert. This lab is where I practice that loop end to end, on my own machines, with evidence a recruiter can open in one click.
+
+## What I deliberately did NOT build
+
+- No exposed live dashboard for the public internet as a trophy. The demo runs offline or on my home server; detection evidence is sanitized before it is committed.
+- No raw logs, credentials or agent keys in the repo. If it cannot be shown safely, it does not ship.
+- No claim of SOC employment. This is a lab that simulates Tier 1 work; my day job is B2B network and cloud security support.
+
+## Decisions that matter
+
+- Detection is proven, not asserted: the custom Wazuh rule 100002 fired at level 10 in under 1 second after the 5th failed SSH login, and the offline demo replays the same detection so anyone can test it without my infrastructure.
+- Every alert gets a written triage: hypothesis, evidence, decision. Registering what was discarded is part of the job, not paperwork after it.
+- Limitations are declared in the report (attack originated from the target machine itself), because an honest lab beats a polished story in an interview.
+
+## Security from the base
+
+- Least-privilege CI, sanitized evidence, and a simulation script that uses a deliberately wrong lab password with cleanup, never a real credential.
+- Hardening audit findings are mapped to CIS controls, so each fix has a reference, not an opinion.
+
+## Iterations from use
+
+| Feedback / finding | What changed | Why |
+|---|---|---|
+| Simulation with BatchMode never attempted a password, so the rule could never fire | Rewrote it with an askpass helper and a wrong lab password | A detection that cannot be triggered proves nothing |
+| Recruiter could not test the lab quickly | Added Codespaces button, `make demo` offline replay and one-click evidence links | Proof in minutes, not promises |
+
+## Current state
+
+Live Wazuh detection validated and documented; test suite and CI green on main. Next rule planned: successful login right after a brute-force alert (MITRE T1078).
+
 ## Skills Demonstrated
 
 | Skill | Evidence in this repo |
