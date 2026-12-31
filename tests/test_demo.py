@@ -129,6 +129,216 @@ class TriageVerdictTest(unittest.TestCase):
         )
         self.assertEqual(result[0], demo.COMPROMISE)
 
+    def test_success_during_failures_is_compromise(self):
+        lines = [
+            failure(45, user="root"),
+            failure(47, user="admin"),
+            failure(49, user="deploy"),
+            "Dec  1 03:12:50 ubuntu sshd[1234]: Accepted password for deploy "
+            "from 203.0.113.10 port 52342 ssh2",
+            failure(52, user="ubuntu"),
+            failure(55, user="ubuntu"),
+            failure(58, user="root"),
+        ]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.COMPROMISE)
+        self.assertEqual(severity, "High")
+        self.assertIn("deploy", reason)
+        self.assertIn("03:12:50", reason)
+        self.assertIn("during the failures", reason)
+        self.assertNotIn("after the threshold", reason)
+
+    def test_success_at_exact_first_failure_second_is_compromise(self):
+        lines = [failure(s) for s in (45, 47, 49, 52, 55)]
+        lines.append(
+            "Dec  1 03:12:45 ubuntu sshd[1234]: Accepted password for deploy "
+            "from 203.0.113.10 port 52342 ssh2"
+        )
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.COMPROMISE)
+        self.assertEqual(severity, "High")
+        self.assertIn("deploy", reason)
+        self.assertIn("03:12:45", reason)
+        self.assertIn("during the failures", reason)
+
+    def test_earliest_success_in_alert_window_is_reported(self):
+        lines = [failure(s) for s in (45, 47, 49, 52, 55)]
+        # Pass the later login first to make sure earliest in-window login wins.
+        lines.append(
+            "Dec  1 03:12:59 ubuntu sshd[1234]: Accepted password for deploy "
+            "from 203.0.113.10 port 52345 ssh2"
+        )
+        lines.append(
+            "Dec  1 03:12:48 ubuntu sshd[1234]: Accepted password for admin "
+            "from 203.0.113.10 port 52342 ssh2"
+        )
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.COMPROMISE)
+        self.assertEqual(severity, "High")
+        self.assertIn("admin", reason)
+        self.assertIn("03:12:48", reason)
+        self.assertIn("during the failures", reason)
+
+    def test_success_one_second_before_alert_window_is_truthful_attempt(self):
+        lines = [
+            "Dec  1 03:12:44 ubuntu sshd[1234]: Accepted password for deploy "
+            "from 203.0.113.10 port 40000 ssh2"
+        ] + [failure(s) for s in (45, 47, 49, 52, 55)]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.ATTEMPT)
+        self.assertEqual(severity, "Medium")
+        self.assertNotIn("no successful login from this source", reason)
+        self.assertIn("deploy", reason)
+        self.assertIn("03:12:44", reason)
+
+    def test_success_after_isolated_failure_before_alert_window_is_attempt(self):
+        lines = [
+            "Dec  1 03:00:00 ubuntu sshd[1]: Failed password for deploy from 203.0.113.10 port 40000 ssh2",
+            "Dec  1 03:01:00 ubuntu sshd[1]: Accepted password for deploy from 203.0.113.10 port 40000 ssh2",
+        ] + [failure(s) for s in (45, 47, 49, 52, 55)]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.ATTEMPT)
+        self.assertEqual(severity, "Medium")
+        self.assertNotIn("no successful login from this source", reason)
+        self.assertIn("03:01:00", reason)
+
+    def test_success_during_failures_from_another_ip_is_not_compromise(self):
+        lines = [
+            failure(45),
+            failure(47),
+            failure(49),
+            "Dec  1 03:12:50 ubuntu sshd[1234]: Accepted password for deploy "
+            "from 192.0.2.10 port 52342 ssh2",
+            failure(52),
+            failure(55),
+            failure(58),
+        ]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.ATTEMPT)
+        self.assertEqual(severity, "Medium")
+        self.assertIn("no successful login from this source", reason)
+
+    def test_known_source_that_logs_in_during_failures_is_still_escalated(self):
+        lines = [failure(s, ip="198.51.100.20") for s in (10, 12, 14, 16, 18)]
+        lines.append(
+            "Dec  1 03:12:13 ubuntu sshd[1]: Accepted password for scanuser "
+            "from 198.51.100.20 port 33001 ssh2"
+        )
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["198.51.100.20"]),
+            demo.parse_accepted(lines),
+            ("198.51.100.20",),
+            "198.51.100.20",
+        )
+        self.assertEqual(verdict, demo.COMPROMISE)
+        self.assertEqual(severity, "High")
+        self.assertIn("scanuser", reason)
+        self.assertIn("03:12:13", reason)
+        self.assertIn("during the failures", reason)
+
+    def test_three_failures_same_user_then_login_is_typo(self):
+        lines = [failure(s, user="deploy") for s in (10, 20, 30)]
+        lines.append(
+            "Dec  1 03:12:40 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40001 ssh2"
+        )
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, _ = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.NO_ALERT)
+        self.assertEqual(severity, "Info")
+        self.assertIn("looks like a typo", reason)
+
+    def test_four_failures_same_user_then_login_requests_review(self):
+        lines = [failure(s, user="deploy") for s in (10, 20, 30, 40)]
+        lines.append(
+            "Dec  1 03:12:50 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40001 ssh2"
+        )
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, action = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.NO_ALERT)
+        self.assertEqual(severity, "Info")
+        self.assertNotIn("typo", reason.lower())
+        self.assertNotIn("no action", action.lower())
+        self.assertIn("review", reason.lower())
+
+    def test_three_failures_multiple_users_then_login_requests_review(self):
+        lines = [
+            failure(10, user="root"),
+            failure(20, user="admin"),
+            failure(30, user="deploy"),
+            "Dec  1 03:12:40 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40001 ssh2",
+        ]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, action = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.NO_ALERT)
+        self.assertEqual(severity, "Info")
+        self.assertNotIn("typo", reason.lower())
+        self.assertNotIn("no action", action.lower())
+        self.assertIn("review", reason.lower())
+
+    def test_login_between_failures_below_the_threshold_is_not_hidden(self):
+        lines = [
+            failure(10, user="deploy"),
+            failure(20, user="deploy"),
+            "Dec  1 03:12:30 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40001 ssh2",
+            failure(40, user="deploy"),
+            failure(50, user="deploy"),
+        ]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, action = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.NO_ALERT)
+        self.assertEqual(severity, "Info")
+        self.assertIn("login as deploy at 03:12:30", reason)
+        self.assertIn("review", reason)
+        self.assertNotIn("no action", action.lower())
+
+    def test_failure_for_different_user_then_login_requests_review(self):
+        lines = [
+            failure(10, user="admin"),
+            failure(20, user="admin"),
+            "Dec  1 03:12:40 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40001 ssh2",
+        ]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, action = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.NO_ALERT)
+        self.assertEqual(severity, "Info")
+        self.assertNotIn("typo", reason.lower())
+        self.assertNotIn("no action", action.lower())
+        self.assertIn("review", reason.lower())
+
     def test_main_exit_codes_follow_the_expectation(self):
         import contextlib
         import io

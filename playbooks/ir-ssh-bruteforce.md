@@ -55,10 +55,10 @@ Until then it is treated as an attempt. Tune the rule afterwards (see
 
 In this order:
 
-1. **Did a login succeed from the same IP, after the failures reached the threshold?**
+1. **Did a login succeed from the same IP, at or after the first failure of the alert window (including during the failures before the threshold)?**
    `grep "Accepted" /var/log/auth.log | grep <ip>`. A success from a different
-   address says nothing about this attacker; a success before the failures is
-   an ordinary login.
+   address says nothing about this attacker; a success before the alert window
+   is an ordinary earlier login (still note it rather than claiming no login occurred).
 2. **If yes, what happened after the login?** `last -i`, `who`, `ss -tnp` for
    outbound connections, `ausearch -ua <user>` for commands, then the
    persistence checks in section 4 (`authorized_keys`, `crontab`, `systemd`, new users).
@@ -81,7 +81,7 @@ execution is confirmed, or when it cannot be ruled out (possible compromise).
 | Attempt, no success, unknown external source | Medium | Block source, keep watching for a success from it | No. Ticket for the next review |
 | Source confirmed as ours (scanner, admin) | Low | Confirm with the owner, tune the rule, do not block automatically | No |
 | Same attempt against several hosts at once | Medium | Block, correlate across assets | Yes, to Tier 2: it is a campaign, even if nothing succeeded |
-| Success from the same IP after the threshold, or any success on `root` or an admin account | High | Isolate the host, kill the session, rotate credentials | **Immediately**, to Tier 2 or the on-call incident lead |
+| Success from the same IP at or after the start of the alert window (including during the failures), or any success on `root` or an admin account | High | Isolate the host, kill the session, rotate credentials | **Immediately**, to Tier 2 or the on-call incident lead |
 | Success plus persistence or unexpected outbound traffic | Critical | Contain first, preserve evidence, start the incident | **Immediately**, incident lead and management per policy |
 
 An escalation message always says: what was seen, on which asset, when (UTC),

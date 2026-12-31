@@ -23,7 +23,7 @@ The seven questions:
 | :-- | :--- |
 | 1 | Credential guessing (T1110): several usernames, seconds apart, from one external IP |
 | 2 | Medium if only failures; **High if a login succeeded** |
-| 3 | Decided by one check: did the same IP log in after the threshold? |
+| 3 | Decided by one check: did the same IP log in at or after the start of the alert window (including during the failures)? |
 | 4 | `auth.log` timeline (UTC), usernames tried, cadence, IP not in the asset inventory |
 | 5 | Any `Accepted` from this IP (variant 1b), reputation of the IP, other hosts hit by it |
 | 6 | Block the source, keep watching for a success from it |
