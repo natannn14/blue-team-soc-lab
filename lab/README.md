@@ -1,5 +1,7 @@
 # Live lab: detect and block an SSH brute force
 
+This lab ran on my home server and is not a public service. To try the detection without it, run `make demo` from the repository root.
+
 The visitor types a short code, which becomes the SSH user (`lab-<code>`) of a real brute force against a disposable container, so they can find it in the raw `auth.log` and in the Wazuh alert. Wazuh raises rule 100004 (`dashboard/soclab-live.xml`), Active Response drops the attacker's IP for 120 seconds, and the dashboard shows each step.
 
 - `target/`: SSH target with a Wazuh 4.14.11 agent, on an `--internal` Docker network (`172.30.0.0/24`, target `.10`, attacker `.66`).
