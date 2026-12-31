@@ -60,3 +60,8 @@ the same source IP shortly after `100002` triggered, within a short
 window. It would have a higher level than `100002`, because it means
 a likely compromise and should lead straight to containment and
 credential reset. This rule is not written or tested yet.
+
+**Update, 2026-12-31:** Wazuh already ships this detection as stock rule
+`40112` (level 12, success within 240 s of an `authentication_failures`
+alert from the same IP). A custom version was written as `100005`, compared
+with it and not deployed. See `detections/README.md`.
