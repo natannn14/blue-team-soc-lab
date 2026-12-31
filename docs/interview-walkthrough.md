@@ -7,10 +7,11 @@ done; this file is checked against it by `tests/test_docs.py`.
 ## 1. What it is (30 seconds)
 A Blue Team lab that simulates Tier 1 SOC work: hardening a Linux
 server, triaging vulnerabilities, detecting an SSH brute force in a real
-SIEM, and deciding what to do with the alert. There is a live demo
-(link in the README) where a visitor starts a real brute force against a
-disposable container and watches Wazuh detect it and Active Response
-block the attacker.
+SIEM, and deciding what to do with the alert. I ran a live demo on my
+home server: a button started a real brute force against a disposable
+container, Wazuh detected it and Active Response blocked the attacker. It
+is recorded in `evidence/phase5-live-dashboard.png` and is not a public
+service; what anyone can run is the offline replay (`make demo`).
 
 ## 2. What I built (90 seconds)
 - A Python audit script that checks SSH settings against CIS Controls

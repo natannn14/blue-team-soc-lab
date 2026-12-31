@@ -8,13 +8,17 @@
 ![NIST](https://img.shields.io/badge/NIST-SP%20800--61-green)
 ![CIS](https://img.shields.io/badge/CIS-Controls-orange)
 
-## 🔴 Try it live: [srv-npc.tail0651a6.ts.net](https://srv-npc.tail0651a6.ts.net)
+## 🔴 A real brute force, detected and blocked
 
-Click **Simular ataque** and watch a real SSH brute force get detected by Wazuh
-on the 5th failed login and blocked by Active Response. Nothing to install.
-It runs on a home server, so it may occasionally be offline.
+On 2026-12-16, on my home server, Wazuh detected an SSH brute force on the 5th
+failed login and Active Response blocked the attacker. The screenshot records
+that run. The live dashboard is not up as a public service.
 
-[![Live dashboard after a real run: 10 attempts, 5 reached SSH, 5 dropped at the firewall](evidence/phase5-live-dashboard.png)](https://srv-npc.tail0651a6.ts.net)
+**What you can run:** the offline replay of the detection and triage, in
+[GitHub Codespaces](https://codespaces.new/natannn14/blue-team-soc-lab) or with
+`make demo`. It needs no Wazuh server and does not block anything.
+
+[![Live dashboard after a real run: 10 attempts, 5 reached SSH, 5 dropped at the firewall](evidence/phase5-live-dashboard.png)](evidence/phase5-live-dashboard.png)
 
 How it is built: [`lab/`](lab/)
 
@@ -62,7 +66,7 @@ A brute-force alert nobody sees in time is the same as no alert. Junior SOC work
 
 ## What I deliberately did NOT build
 
-- No exposed live dashboard for the public internet as a trophy. The demo runs offline or on my home server; detection evidence is sanitized before it is committed.
+- No public live service. The live demo ran on my home server and is recorded in screenshots; what anyone can run is the offline replay. Detection evidence is sanitized before it is committed.
 - No raw logs, credentials or agent keys in the repo. If it cannot be shown safely, it does not ship.
 - No claim of SOC employment. This is a lab that simulates Tier 1 work; my day job is B2B network and cloud security support.
 
@@ -218,8 +222,8 @@ Summary: 6 PASS / 0 WARN out of 6 checks
 - [x] **Phase 5 — Live demo: detect and block**
   Completed 2026-12-16: Wazuh and a disposable SSH target on a home
   server, Active Response drops the attacker's IP after rule `100002`
-  fires. The live dashboard is linked at the top; how it is built is in
-  [`lab/`](lab/).
+  fires. The run is recorded in `evidence/phase5-live-dashboard.png`; how it
+  is built is in [`lab/`](lab/).
 - [x] **Phase 6 — Triage maturity**
   Completed 2026-12-17: verdicts for attempt vs compromise, decision
   guide, casebook, context-based CVE prioritization, and tests that keep
@@ -279,7 +283,7 @@ addresses (RFC 5737). No third-party systems were tested.
 
 - **The CVE assessment is a simulated exercise.** Its two findings and their context are scenario assumptions; no scanner output is attached yet.
 - **The hardening audit is six checks**, not a full CIS benchmark.
-- **Phase 4** was validated with an attack from the same host that was the target, and the SIEM host had no fixed IP. In the live demo the attacker is a container on an isolated Docker network, not an internet source.
+- **Phase 4** was validated with an attack from the same host that was the target, and the SIEM host had no fixed IP. In the live demo the attacker was a container on an isolated Docker network, not an internet source.
 - **Detection rules are lab-tested, not production-tuned.** Wazuh ships similar stock rules (`5763`, `5712`, `40112`); the custom ones mostly change thresholds and windows. `100005` is an exercise, not deployed or validated.
 - **The triage cases are fictional** and use invented numbers; they show reasoning, not operational experience.
-- The live demo runs on a home server and may be offline.
+- The live demo is not a public service. The offline replay is not a live Wazuh manager.
