@@ -107,28 +107,42 @@ def classify(events, accepted, known_ips=(), ip=None):
 
     Returns (verdict, severity, reason, next_action).
 
-    A success only counts when it comes from the SAME IP and AFTER the
-    threshold was reached: a success from another address says nothing about
-    this attacker, and a success before the failures is just a normal login.
+    When the alert fires, a success counts if it comes from the SAME IP at or
+    after the first failure of the alert window (including during the failures):
+    a success from another address says nothing about this attacker, and a
+    success before the alert window is treated as an earlier login.
     """
     hit = first_alert(events)
     if not hit:
         later = [a for a in accepted if a[1] == ip and a[0] >= events[-1][0]]
         if later:
+            _, _, user = min(later, key=lambda a: a[0])
+            tried = {u for _, u in events}
+            if len(events) <= 3 and tried == {user}:
+                return (
+                    NO_ALERT, "Info",
+                    f"{len(events)} failure(s) then a login as {user}: below threshold, looks like a typo",
+                    "no action; do not open an incident",
+                )
             return (
                 NO_ALERT, "Info",
-                f"{len(events)} failure(s) then a login as {later[0][2]}: below threshold, looks like a typo",
-                "no action; do not open an incident",
+                f"{len(events)} failure(s) ({len(tried)} user(s) tried) then a login as {user}: below threshold, review needed",
+                "review the login and confirm it with the account owner",
             )
         return NO_ALERT, "Info", f"{len(events)} failure(s), below threshold", "no action"
 
-    _, fired_at, _ = hit
-    success = [a for a in accepted if a[1] == ip and a[0] >= fired_at]
+    start, fired_at, _ = hit
+    success = [a for a in accepted if a[1] == ip and a[0] >= start]
     if success:
-        when, _, user = success[0]
+        when, _, user = min(success, key=lambda a: a[0])
+        timing = (
+            "after the threshold was reached"
+            if when >= fired_at
+            else "during the failures before the threshold was reached"
+        )
         return (
             COMPROMISE, "High",
-            f"login accepted for '{user}' at {when:%H:%M:%S}, after the threshold was reached",
+            f"login accepted for '{user}' at {when:%H:%M:%S}, {timing}",
             "escalate now; isolate the host, kill the session, rotate credentials (playbook section 3)",
         )
     if ip in known_ips:
@@ -136,6 +150,14 @@ def classify(events, accepted, known_ips=(), ip=None):
             KNOWN_SOURCE, "Low",
             "threshold reached, but the source is on the confirmed-known list",
             "confirm with the owner and tune the rule; do not block automatically",
+        )
+    earlier = [a for a in accepted if a[1] == ip and a[0] < start]
+    if earlier:
+        when, _, user = max(earlier, key=lambda a: a[0])
+        return (
+            ATTEMPT, "Medium",
+            f"threshold reached; no login in or after the alert window (earlier login for '{user}' at {when:%H:%M:%S} before the window)",
+            "block the source, keep watching for a success from it (playbook section 3)",
         )
     return (
         ATTEMPT, "Medium",
