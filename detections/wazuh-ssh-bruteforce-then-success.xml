@@ -1,13 +1,16 @@
 <!--
-  PROPOSED rule, NOT deployed and NOT yet validated on a live Wazuh manager.
-  Status: written from the "next rule I would write" note in
-  reports/phase4-siem-detection.md. Validate with wazuh-logtest before
-  deploying (steps in detections/README.md); until then treat it as a draft.
+  EXERCISE, not deployed and not validated on a live Wazuh manager.
+  Wazuh already ships this detection: stock rule 40112 (0280-attack_rules.xml),
+  level 12, a success up to 240 s after an authentication_failures alert from
+  the same IP. This version only extends the window to 600 s and raises the
+  level to 13, and it follows 100002 alone. Use 40112 instead; the comparison
+  is in detections/README.md.
 
   What it catches: a successful SSH login (rule 5715) from the same source IP
   that triggered the brute-force rule 100002 in the last 10 minutes. This is
-  the dangerous case: the guessing worked. It maps to the "possible
-  compromise" verdict of scripts/demo.py and to playbook section 2.2.
+  the dangerous case: the guessing worked. It covers only part of the "possible
+  compromise" verdict of scripts/demo.py, which also reports a login during
+  the failures, before 100002 fires.
 
   Rule IDs 100002 (this repo), 100003 and 100004 (lab/dashboard/soclab-live.xml)
   are taken, so this one uses 100005.

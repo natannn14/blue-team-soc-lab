@@ -40,7 +40,7 @@ the test suite on creation. Or locally, no dependencies beyond Python 3.10+:
 ```bash
 make demo            # offline replay: sample auth log -> T1110 alert + triage verdict
 make demo-scenarios  # same detection, four outcomes: attempt, compromise, typo, known scanner
-make test   # 63 unit tests
+make test   # 65 unit tests
 ```
 
 ![Wazuh alert 100002 - SSH brute force, level 10](evidence/phase4-wazuh-alert-100002.png)
@@ -86,14 +86,14 @@ A brute-force alert nobody sees in time is the same as no alert. Junior SOC work
 
 ## Current state
 
-Live Wazuh detection validated and documented; test suite and CI green on main. Next rule planned: successful login right after a brute-force alert (MITRE T1078).
+Live Wazuh detection validated and documented; test suite and CI green on main. A login right after a brute-force alert (MITRE T1078) is already covered by Wazuh's stock rule `40112`; how the custom rules differ from the stock ones is in [`detections/README.md`](detections/README.md).
 
 ## Skills Demonstrated
 
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (63 unit tests) |
+| Python automation and testing | `tests/` (65 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` (simulated exercise), `scripts/triage_cves.py` over Trivy JSON |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Alert triage and escalation | Decision guide in the playbook, `playbooks/triage-casebook.md`, verdicts in `scripts/demo.py` |
@@ -182,7 +182,7 @@ Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewa
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 63 unit tests
+make test                                   # 65 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
@@ -225,8 +225,8 @@ Summary: 6 PASS / 0 WARN out of 6 checks
   guide, casebook, context-based CVE prioritization, and tests that keep
   the docs and the code in step.
 - [ ] **Open:** real Trivy scan and rescan of the lab image
-  (`reports/cve-assessment.md`, section 5); validate the proposed
-  "login succeeded after brute force" rule `100005` with `wazuh-logtest`
+  (`reports/cve-assessment.md`, section 5); confirm
+  with `wazuh-logtest` that the stock rule `40112` fires after `100002`
   (`detections/README.md`).
 
 ## Repository Structure
@@ -248,7 +248,7 @@ blue-team-soc-lab/
 │   ├── README.md
 │   ├── sigma-ssh-bruteforce.yml
 │   ├── wazuh-ssh-bruteforce.xml
-│   └── wazuh-ssh-bruteforce-then-success.xml   # proposed, not validated
+│   └── wazuh-ssh-bruteforce-then-success.xml   # exercise, use stock rule 40112
 ├── lab/                                        # live demo (Phase 5)
 ├── playbooks/
 │   ├── ir-ssh-bruteforce.md
@@ -280,6 +280,6 @@ addresses (RFC 5737). No third-party systems were tested.
 - **The CVE assessment is a simulated exercise.** Its two findings and their context are scenario assumptions; no scanner output is attached yet.
 - **The hardening audit is six checks**, not a full CIS benchmark.
 - **Phase 4** was validated with an attack from the same host that was the target, and the SIEM host had no fixed IP. In the live demo the attacker is a container on an isolated Docker network, not an internet source.
-- **Detection rules are lab-tested, not production-tuned.** The proposed rule `100005` has not been validated in Wazuh.
+- **Detection rules are lab-tested, not production-tuned.** Wazuh ships similar stock rules (`5763`, `5712`, `40112`); the custom ones mostly change thresholds and windows. `100005` is an exercise, not deployed or validated.
 - **The triage cases are fictional** and use invented numbers; they show reasoning, not operational experience.
 - The live demo runs on a home server and may be offline.

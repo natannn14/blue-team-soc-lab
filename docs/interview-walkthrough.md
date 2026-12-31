@@ -44,8 +44,10 @@ succeeded.
 ## 4. What is still open (30 seconds)
 - The CVE assessment needs a real Trivy scan of the lab image and a
   rescan after the fix, pinned by digest.
-- A rule for "login succeeded after a brute force" (`100005`) is written
-  but not yet validated in Wazuh.
+- "Login succeeded after a brute force" is not my detection: Wazuh ships it
+  as rule `40112`. The repo's `100005` is an exercise that overlaps with it
+  and is not deployed (comparison in `detections/README.md`). Still to do:
+  confirm with `wazuh-logtest` that `40112` fires after `100002`.
 - The detection is lab-tested, not tuned on production traffic.
 
 ## 5. Questions I should be ready for
