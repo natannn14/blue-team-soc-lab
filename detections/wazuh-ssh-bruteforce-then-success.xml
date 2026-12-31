@@ -3,8 +3,12 @@
   Wazuh already ships this detection: stock rule 40112 (0280-attack_rules.xml),
   level 12, a success up to 240 s after an authentication_failures alert from
   the same IP. This version only extends the window to 600 s and raises the
-  level to 13, and it follows 100002 alone. Use 40112 instead; the comparison
-  is in detections/README.md.
+  level to 13, and it follows 100002 alone. By the v4.14.11 source, 40112 may
+  not follow 100002 at all (not tested); see detections/README.md.
+
+  Load order: if_matched_sid only links to a rule that is already loaded, and
+  files load by name. This file name sorts before wazuh-ssh-bruteforce.xml, so
+  to work it would need a name that sorts after the file holding 100002.
 
   What it catches: a successful SSH login (rule 5715) from the same source IP
   that triggered the brute-force rule 100002 in the last 10 minutes. This is
