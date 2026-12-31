@@ -40,7 +40,7 @@ the test suite on creation. Or locally, no dependencies beyond Python 3.10+:
 ```bash
 make demo            # offline replay: sample auth log -> T1110 alert + triage verdict
 make demo-scenarios  # same detection, four outcomes: attempt, compromise, typo, known scanner
-make test   # 62 unit tests
+make test   # 63 unit tests
 ```
 
 ![Wazuh alert 100002 - SSH brute force, level 10](evidence/phase4-wazuh-alert-100002.png)
@@ -93,7 +93,7 @@ Live Wazuh detection validated and documented; test suite and CI green on main. 
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (62 unit tests) |
+| Python automation and testing | `tests/` (63 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` (simulated exercise), `scripts/triage_cves.py` over Trivy JSON |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Alert triage and escalation | Decision guide in the playbook, `playbooks/triage-casebook.md`, verdicts in `scripts/demo.py` |
@@ -182,7 +182,7 @@ Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewa
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 62 unit tests
+make test                                   # 63 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.

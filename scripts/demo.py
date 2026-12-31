@@ -111,12 +111,21 @@ def classify(events, accepted, known_ips=(), ip=None):
     after the first failure of the alert window (including during the failures):
     a success from another address says nothing about this attacker, and a
     success before the alert window is treated as an earlier login.
+
+    Below the threshold there is no alert, but a login after or between the
+    failures is still reported, never dropped.
     """
     hit = first_alert(events)
     if not hit:
-        later = [a for a in accepted if a[1] == ip and a[0] >= events[-1][0]]
-        if later:
-            _, _, user = min(later, key=lambda a: a[0])
+        logins = [a for a in accepted if a[1] == ip and a[0] >= events[0][0]]
+        if logins:
+            when, _, user = min(logins, key=lambda a: a[0])
+            if when < events[-1][0]:
+                return (
+                    NO_ALERT, "Info",
+                    f"{len(events)} failure(s) with a login as {user} at {when:%H:%M:%S} between them: below threshold, review needed",
+                    "review the login and confirm it with the account owner",
+                )
             tried = {u for _, u in events}
             if len(events) <= 3 and tried == {user}:
                 return (

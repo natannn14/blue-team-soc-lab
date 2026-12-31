@@ -303,6 +303,25 @@ class TriageVerdictTest(unittest.TestCase):
         self.assertNotIn("no action", action.lower())
         self.assertIn("review", reason.lower())
 
+    def test_login_between_failures_below_the_threshold_is_not_hidden(self):
+        lines = [
+            failure(10, user="deploy"),
+            failure(20, user="deploy"),
+            "Dec  1 03:12:30 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 40001 ssh2",
+            failure(40, user="deploy"),
+            failure(50, user="deploy"),
+        ]
+        failures, _ = demo.parse_events(lines)
+        verdict, severity, reason, action = demo.classify(
+            sorted(failures["203.0.113.10"]), demo.parse_accepted(lines), (), "203.0.113.10"
+        )
+        self.assertEqual(verdict, demo.NO_ALERT)
+        self.assertEqual(severity, "Info")
+        self.assertIn("login as deploy at 03:12:30", reason)
+        self.assertIn("review", reason)
+        self.assertNotIn("no action", action.lower())
+
     def test_failure_for_different_user_then_login_requests_review(self):
         lines = [
             failure(10, user="admin"),
