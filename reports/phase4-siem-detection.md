@@ -64,4 +64,6 @@ credential reset. This rule is not written or tested yet.
 **Update, 2026-12-31:** Wazuh already ships this detection as stock rule
 `40112` (level 12, success within 240 s of an `authentication_failures`
 alert from the same IP). A custom version was written as `100005`, compared
-with it and not deployed. See `detections/README.md`.
+with it and not deployed. See `detections/README.md`. Reading the Wazuh source
+later showed that `40112` may not follow `100002`; this is not tested yet
+(`docs/wazuh-logtest-40112-runbook.md`).
