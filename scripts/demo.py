@@ -15,7 +15,7 @@ from the same address. Usage:
 
 This is an offline replay for a 1-command demo. It is NOT a live Wazuh
 manager: the live validation (custom rule 100002, level 10, alert in
-under 1 s) is documented in reports/phase4-siem-detection.md.
+about 1 s) is documented in reports/phase4-siem-detection.md.
 
 Stdlib only. Exit code 0 when the detection fires as expected on the
 sample log, 1 when it does not.
@@ -36,7 +36,7 @@ LOG_PATH = Path(__file__).resolve().parent.parent / "evidence" / "sample-auth.lo
 # of the line, so only the text sshd itself writes decides the event type and IP.
 HEADER = (
     r"^(?P<month>\w{3})\s+(?P<day>\d{1,2})\s+(?P<time>\d{2}:\d{2}:\d{2})\s+\S+\s+"
-    r"sshd\[\d+\]: "
+    r"sshd(?:-session)?\[\d+\]: "
 )
 FAILED = re.compile(
     HEADER + r"Failed password for (?:invalid user )?(?P<user>.+) "

@@ -38,7 +38,7 @@ class TestSshConfig(unittest.TestCase):
         )
         try:
             results = dict((name, ok) for name, ok, _ in audit.check_ssh_config(path))
-            self.assertTrue(results["CIS 5.2.10 - PermitRootLogin disabled"])
+            self.assertTrue(results["PermitRootLogin disabled (CIS Debian 8 v2.0.2: 5.2.10)"])
         finally:
             os.unlink(path)
 

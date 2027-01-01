@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Automated Linux Security Baseline Audit (aligned with CIS Controls).
+"""Automated Linux Security Baseline Audit.
+
+Two check labels carry a CIS *Benchmark* recommendation number (not a CIS
+Control). The numbers are those of the CIS Debian Linux 8 Benchmark v2.0.2 and
+differ in other benchmarks and versions.
 
 Usage:
     python3 scripts/audit_hardening.py
@@ -25,9 +29,9 @@ CheckResult = tuple[str, bool, str]
 # unreadable-config path both build from this list, so adding a control
 # can never leave the fail-closed path stale.
 SSH_CONTROLS = [
-    "CIS 5.2.10 - PermitRootLogin disabled",
-    "CIS 5.2.12 - PasswordAuthentication disabled",
-    "CIS 5.2.7 - MaxAuthTries <= 4",
+    "PermitRootLogin disabled (CIS Debian 8 v2.0.2: 5.2.10)",
+    "PasswordAuthentication disabled",
+    "MaxAuthTries <= 4 (CIS Debian 8 v2.0.2: 5.2.7)",
 ]
 
 
