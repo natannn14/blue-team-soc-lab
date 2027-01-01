@@ -4,7 +4,9 @@
 
 Give it an SSH log and get a plain-language report (in Portuguese): what was tried, whether a login followed, and what to do now.
 
-*Em português: você entrega um log de SSH e recebe um relatório dizendo se alguém tentou entrar, se conseguiu e o que fazer. Veja [`docs/produto.md`](docs/produto.md).*
+**[See four example reports in your browser](https://natannn14.github.io/blue-team-soc-lab/)** (invented data, nothing to install).
+
+*Em português: você entrega um log de SSH e recebe um relatório dizendo se alguém tentou entrar, se conseguiu e o que fazer. Veja os [exemplos](https://natannn14.github.io/blue-team-soc-lab/) e [`docs/produto.md`](docs/produto.md).*
 
 ![Report generated from the invented compromise example: possible compromise, and what to do now](evidence/report-compromise-example.png)
 
@@ -23,7 +25,7 @@ sudo journalctl -t sshd -t sshd-session -o short-iso > ssh.log    # or a copy of
 python3 scripts/report.py ssh.log --known 198.51.100.20           # --known: sources you already confirmed
 ```
 
-Logs hold IP addresses and user names: analyse them on your own machine, and only with permission from the server's owner. Four example reports are in [`docs/index.html`](docs/index.html) (clone, then open the file in a browser).
+Logs hold IP addresses and user names: analyse them on your own machine, and only with permission from the server's owner. The [web page](https://natannn14.github.io/blue-team-soc-lab/) only shows examples; it does not receive files.
 
 ## Who it is for
 
