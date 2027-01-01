@@ -121,9 +121,9 @@ Live Wazuh detection validated and documented; test suite and CI green on main. 
   [5.2.7](https://tenable.com/audits/items/CIS_Debian_Linux_8_Server_v2.0.2_L1.audit:e284af3f8f1ae531ba6a118270068440) in the CIS Debian Linux 8
   Benchmark v2.0.2. Debian 8 is end of life, the numbers differ in other
   benchmarks and versions, and the script was not checked against a current one.
-  `PasswordAuthentication` has no number here: in that numbering 5.2.12 is a
-  different setting (`PermitUserEnvironment`, as in
-  [this benchmark](https://tenable.com/audits/items/CIS_Distribution_Independent_Linux_Server_L1_v2.0.0.audit:88803b60d7fa72f1f9fb1114c6f931b6)).
+  `PasswordAuthentication` has no number here. The 5.2.12 it used to carry is a
+  different setting, `PermitUserEnvironment`, in the
+  [CIS Distribution Independent Linux Benchmark v2.0.0](https://tenable.com/audits/items/CIS_Distribution_Independent_Linux_Server_L1_v2.0.0.audit:88803b60d7fa72f1f9fb1114c6f931b6).
 - **Judgment call:** `PermitRootLogin prohibit-password` counts as a
   pass, because key-only root login is secure; the CIS item asks for `no`. `Match` blocks are not
   treated as global defaults.
