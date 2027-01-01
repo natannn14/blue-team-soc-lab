@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline replay of the SSH brute-force detection (MITRE ATT&CK T1110).
 
-Reads the sample auth log, applies the same logic as the Sigma rule in
+Reads an auth log (the sample by default), applies the same logic as the Sigma rule in
 detections/sigma-ssh-bruteforce.yml (>= 5 "Failed password" events from
 one source IP inside 5 minutes) and prints the alert a SOC analyst
 would triage.
@@ -24,7 +24,9 @@ sample log, 1 when it does not.
 import re
 import sys
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from itertools import islice, takewhile
 from pathlib import Path
 
 THRESHOLD = 5
@@ -32,62 +34,151 @@ WINDOW = timedelta(minutes=5)
 LOG_PATH = Path(__file__).resolve().parent.parent / "evidence" / "sample-auth.log"
 
 # The username is attacker-controlled and may contain spaces, "from <ip>" or
-# "Accepted ...". Both patterns are anchored to the syslog header and to the end
-# of the line, so only the text sshd itself writes decides the event type and IP.
-HEADER = (
-    r"^(?P<month>\w{3})\s+(?P<day>\d{1,2})\s+(?P<time>\d{2}:\d{2}:\d{2})\s+\S+\s+"
-    r"sshd(?:-session)?\[\d+\]: "
+# "Accepted ...". HEADER is anchored to the start of the line and the message
+# patterns must match the whole message, so only the text sshd itself writes
+# decides the event type and IP.
+HEADER = re.compile(
+    r"^(?:(?P<iso>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?P<fraction>\.\d+)?"
+    r"(?P<zone>Z|[+-]\d{2}:?\d{2})?"
+    r"|(?P<month>\w{3})\s+(?P<day>\d{1,2})\s+(?P<time>\d{2}:\d{2}:\d{2}))"
+    r"\s+\S+\s+(?P<program>sshd(?:-session|-auth)?)\[\d+\]: (?P<message>.*)$"
 )
 FAILED = re.compile(
-    HEADER + r"Failed password for (?:invalid user )?(?P<user>.+) "
-    r"from (?P<ip>\S+) port \d+ ssh2$"
+    r"Failed password for (?:invalid user )?(?P<user>.+) from (?P<ip>\S+) port \d+ ssh2"
 )
 ACCEPTED = re.compile(
-    HEADER + r"Accepted \S+ for (?P<user>\S+) from (?P<ip>\S+) port \d+ ssh2(?:: .*)?$"
+    r"Accepted \S+ for (?P<user>\S+) from (?P<ip>\S+) port \d+ ssh2(?:: .*)?"
 )
+# rsyslog collapses identical messages. The six-digit cap keeps a crafted count
+# from filling the memory; a larger one is reported as not understood.
+REPEATED = re.compile(r"message repeated (?P<count>\d{1,6}) times: \[ ?(?P<message>.*)\]")
 
 
-def _stamp(match):
-    # Syslog has no year. A fixed leap year keeps "Feb 29" parseable and avoids
-    # the strptime deprecation warning; only the ordering inside one log matters.
-    return datetime.strptime(
-        f"2000 {match['month']} {match['day']} {match['time']}", "%Y %b %d %H:%M:%S"
-    )
+@dataclass
+class Log:
+    failures: dict = field(default_factory=lambda: defaultdict(list))  # ip -> [(time, user)]
+    accepted: list = field(default_factory=list)  # [(time, ip, user)]
+    unread: list = field(default_factory=list)  # sshd messages seen, not evaluated
+    lines: int = 0
+    understood: int = 0  # lines with a failed or accepted login
+    has_year: bool = False  # ISO 8601 timestamps were found
+    utc: bool = False  # times were converted to UTC
+
+
+def clean(text):
+    """Make log text printable: no terminal escapes, no invisible direction marks."""
+    return "".join(c if c.isprintable() else "?" for c in text)
+
+
+def split_lines(text):
+    # Not str.splitlines(): it also breaks on \r, \x0c or U+2028, which would let
+    # a username start a new, forged log line.
+    lines = text.split("\n")
+    if lines and not lines[-1]:
+        lines.pop()
+    return [line.removesuffix("\r") for line in lines]
+
+
+def _iso_time(match):
+    """Return (local time, UTC offset or None) of an ISO 8601 header."""
+    local = datetime.strptime(match["iso"], "%Y-%m-%dT%H:%M:%S")
+    if match["fraction"]:
+        local = local.replace(microsecond=int(match["fraction"][1:7].ljust(6, "0")))
+    zone = match["zone"]
+    if not zone:
+        return local, None
+    if zone == "Z":
+        return local, timedelta(0)
+    offset = timedelta(hours=int(zone[1:3]), minutes=int(zone[-2:]))
+    return local, -offset if zone[0] == "-" else offset
+
+
+def scan(lines):
+    """Read every line once and sort it into understood, unread or not sshd."""
+    log = Log()
+    # Traditional syslog has no year and no time zone. Both are borrowed from the
+    # ISO lines of the same log, if any. The default year is a leap year.
+    year, month, offset = 2000, None, None
+    for match in map(HEADER.match, lines):
+        if match and match["iso"]:
+            try:
+                local, offset = _iso_time(match)
+            except ValueError:
+                continue
+            year, month = local.year, local.month
+            break
+
+    for line in lines:
+        log.lines += 1
+        match = HEADER.match(line)
+        if not match:
+            continue
+        message, count = match["message"], 1
+        repeated = REPEATED.fullmatch(message)
+        if repeated:
+            message, count = repeated["message"], int(repeated["count"])
+        failed = FAILED.fullmatch(message)
+        event = failed or ACCEPTED.fullmatch(message)
+        if not event or match["program"] == "sshd-auth":
+            log.unread.append(match["message"])
+            continue
+        try:
+            if match["iso"]:
+                local, line_offset = _iso_time(match)
+                log.has_year = True
+                if line_offset is not None:
+                    offset = line_offset
+                year, month = local.year, local.month
+            else:
+                parsed = datetime.strptime(
+                    f"2000 {match['month']} {match['day']} {match['time']}", "%Y %b %d %H:%M:%S"
+                )
+                line_offset = offset
+                # A jump of more than six months means the log crossed New Year
+                # (forwards, or backwards when a newer file was pasted first).
+                if month and parsed.month - month < -6:
+                    year += 1
+                elif month and parsed.month - month > 6:
+                    year -= 1
+                month = parsed.month
+                try:
+                    local = parsed.replace(year=year)
+                except ValueError:  # Feb 29 carried into a common year
+                    local = parsed.replace(year=year, month=3, day=1)
+        except ValueError:
+            log.unread.append(match["message"])
+            continue
+        stamp = local
+        if line_offset is not None:
+            stamp = local - line_offset
+            log.utc = True
+        log.understood += 1
+        if failed:
+            log.failures[event["ip"]].extend([(stamp, event["user"])] * count)
+        else:
+            log.accepted.extend([(stamp, event["ip"], event["user"])] * count)
+    return log
 
 
 def parse_events(lines):
-    failures = defaultdict(list)
-    successes = []
-    for line in lines:
-        match = FAILED.search(line)
-        if match:
-            stamp = _stamp(match)
-            failures[match["ip"]].append((stamp, match["user"]))
-            continue
-        match = ACCEPTED.search(line)
-        if match:
-            successes.append((match["ip"], match["user"]))
-    return failures, successes
+    log = scan(lines)
+    return log.failures, [(ip, user) for _, ip, user in log.accepted]
 
 
 def first_alert(events):
     """Return (start, end, users) for the first window reaching THRESHOLD."""
-    for start in range(len(events)):
-        window = [e for e in events[start:] if e[0] - events[start][0] <= WINDOW]
-        if len(window) >= THRESHOLD:
-            return window[0][0], window[THRESHOLD - 1][0], [u for _, u in window]
+    for start in range(len(events) - THRESHOLD + 1):
+        first = events[start][0]
+        last = events[start + THRESHOLD - 1][0]
+        if last - first <= WINDOW:
+            window = takewhile(lambda e: e[0] - first <= WINDOW, islice(events, start, None))
+            return first, last, [user for _, user in window]
     return None
 
 
 def parse_accepted(lines):
     """Return [(timestamp, ip, user)] for every successful sshd login."""
-    accepted = []
-    for line in lines:
-        match = ACCEPTED.search(line)
-        if match:
-            stamp = _stamp(match)
-            accepted.append((stamp, match["ip"], match["user"]))
-    return accepted
+    return scan(lines).accepted
 
 
 # Verdicts, from most to least urgent. They map to the decision guide in
@@ -176,13 +267,20 @@ def classify(events, accepted, known_ips=(), ip=None):
 
 
 def main(path=LOG_PATH, known_ips=(), expect_alert=True):
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
-    failures, _ = parse_events(lines)
-    accepted = parse_accepted(lines)
+    lines = split_lines(Path(path).read_text(encoding="utf-8", errors="replace"))
+    log = scan(lines)
+    failures, accepted = log.failures, log.accepted
 
     print("=== Blue Team SOC Lab - offline detection replay ===")
     print("Rule logic: >= 5 failed SSH logins / source IP / 5 min (T1110)")
-    print(f"Input: {Path(path).name} ({len(lines)} lines)\n")
+    print(f"Input: {clean(Path(path).name)} ({log.lines} lines)\n")
+    if log.unread:
+        invalid = sum(m.startswith("Invalid user ") for m in log.unread)
+        print(f"sshd lines seen, not evaluated: {len(log.unread)} ({invalid} 'Invalid user')\n")
+    if not log.understood:
+        print("Result: COULD NOT EVALUATE - no SSH login line was understood.")
+        print("This does not tell whether anyone tried to get in.")
+        return 1
 
     alerts = 0
     for ip, events in sorted(failures.items()):
@@ -190,15 +288,16 @@ def main(path=LOG_PATH, known_ips=(), expect_alert=True):
         verdict, severity, reason, action = classify(events, accepted, known_ips, ip)
         hit = first_alert(events)
         if not hit:
-            print(f"[ok]    {ip}: {reason}")
+            print(clean(f"[ok]    {ip}: {reason}"))
             continue
         alerts += 1
         start, fired_at, users = hit
-        print(f"[ALERT] SSH brute force from {ip}")
-        print(f"        {len(events)} failed logins, users tried: {', '.join(sorted(set(users)))}")
+        print(f"[ALERT] SSH brute force from {clean(ip)}")
+        tried = clean(", ".join(sorted(set(users))))
+        print(f"        {len(events)} failed logins, users tried: {tried}")
         print(f"        first failure {start:%H:%M:%S}, threshold reached {fired_at:%H:%M:%S}")
         print("        MITRE ATT&CK T1110 - live equivalent: Wazuh rule 100002 (level 10)")
-        print(f"        Verdict: {verdict} (severity {severity}) - {reason}")
+        print(clean(f"        Verdict: {verdict} (severity {severity}) - {reason}"))
         print(f"        Next:    {action}")
 
     if alerts and expect_alert:
@@ -212,6 +311,7 @@ def main(path=LOG_PATH, known_ips=(), expect_alert=True):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")  # names a Windows console cannot encode
     args = sys.argv[1:]
     known = ()
     expect_alert = "--expect-no-alert" not in args

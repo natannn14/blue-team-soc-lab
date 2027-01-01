@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-mIE2z6kSYsh4NXIyoQ/G5sZibnm29op+LJBz8+wDoV8='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório de triagem do SSH</title>
+<style>
+:root { color-scheme: light dark; --bg: #fbfaf7; --fg: #1d1d1b; --soft: #55534d; --line: #d5d2c8;
+  --box: #f1efe8; --link: #1f4e79; --bad: #a3231b; --warn: #855400; --calm: #1f4e79; --none: #55534d; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --fg: #e8e6e1; --soft: #b4b1a9; --line: #3d3e41;
+  --box: #212326; --link: #9cc7f0; --bad: #ff9d94; --warn: #f0bd66; --calm: #9cc7f0; --none: #b4b1a9; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere; }
+main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+h1, h2 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
+h1 { font-size: 1.7rem; }
+h2 { font-size: 1.35rem; margin-top: 2.5rem; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin-top: 1.75rem; }
+h4, h5 { font-size: 1rem; margin: 1.25rem 0 0; }
+.source > h4, .source > h5 { margin: 0; font-family: ui-monospace, monospace; }
+a { color: var(--link); }
+ul, ol { padding-left: 1.25rem; }
+li { margin-bottom: .35rem; }
+pre { background: var(--box); padding: .75rem; white-space: pre-wrap; }
+.note { color: var(--soft); }
+.example { border: 1px dashed var(--line); padding: .5rem .75rem; }
+.verdict { border-left: .4rem solid var(--none); background: var(--box); padding: .75rem 1rem; }
+.verdict p { margin: .25rem 0; }
+.label { font-weight: 700; color: var(--none); }
+.answer { font-size: 1.15rem; }
+.compromise { border-color: var(--bad); } .compromise .label { color: var(--bad); }
+.attempt { border-color: var(--warn); } .attempt .label { color: var(--warn); }
+.below { border-color: var(--calm); } .below .label { color: var(--calm); }
+.warning { color: var(--bad); font-weight: 700; }
+.source { border-top: 1px solid var(--line); padding: .75rem 0; }
+.source p { margin: .35rem 0; }
+dl { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr; gap: .15rem .75rem; margin: 0; }
+dt { color: var(--soft); } dd { margin: 0; }
+details { margin: .75rem 0; }
+summary { cursor: pointer; padding: .35rem 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Relatório de triagem do SSH: alguém tentou entrar no seu servidor, e conseguiu?</h1>
+<p>Você entrega um log de SSH e recebe, em português simples, o que foi visto, o veredito e o que fazer agora.</p>
+<p><a href="https://github.com/natannn14/blue-team-soc-lab">Código no GitHub</a></p>
+<h2>Exemplos</h2>
+<p>Os quatro relatórios abaixo vêm de logs de exemplo <strong>inventados</strong>, com endereços reservados
+para documentação. Nenhum é de um cliente ou de um incidente real.</p>
+<h3>Senhas erradas e depois um login</h3>
+<div class="verdict compromise"><p class="label">Possível invasão</p><p class="answer">Há sinal de que alguém pode ter entrado: junto de várias senhas erradas, um login foi aceito do endereço 203.0.113.45, usuário “deploy”.</p></div>
+<details><summary>Ver o relatório completo (dados inventados)</summary>
+<pre>python3 scripts/report.py evidence/scenario-compromise-auth.log</pre>
+<h4>O que fazer agora</h4><ol><li>Pergunte agora à pessoa dona da conta se foi ela quem fez esse login, nesse horário, desse endereço.</li><li>Guarde uma cópia do log antes de mexer no servidor.</li><li>Se ninguém reconhecer o login, peça ajuda a quem administra o servidor, se não for você: tire o servidor da rede (mantendo um acesso por console), encerre as sessões, troque as senhas e revogue as chaves SSH.</li><li>Procure o que o invasor pode ter deixado: chaves de acesso novas (arquivo ~/.ssh/authorized_keys de cada usuário), usuários novos, tarefas agendadas.</li></ol>
+<h4>O que foi visto, por endereço de origem</h4>
+<section class="source"><h5>203.0.113.45</h5><p>6 senhas erradas. Um login foi aceito para o usuário “deploy” em 01/12 03:13:04, depois de o limite ser atingido.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd>deploy, guest, root, admin, ubuntu</dd><dt>Primeira</dt><dd>01/12 03:12:45</dd><dt>Última</dt><dd>01/12 03:12:58</dd></dl></section>
+<h4>Logins aceitos</h4><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p><ul><li>deploy, de 203.0.113.45: 1 login</li><li>deploy, de 192.0.2.10: 1 login</li></ul>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 12</li><li>Linhas de login SSH entendidas: 8</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 4</li></ul>
+<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
+</details>
+<h3>Muitas senhas erradas seguidas</h3>
+<div class="verdict attempt"><p class="label">Tentativa de invasão</p><p class="answer">Alguém tentou adivinhar senhas (1 endereço passou do limite de 5 senhas erradas em 5 minutos), e nas linhas lidas não aparece login aceito desses endereços depois disso.</p></div>
+<details><summary>Ver o relatório completo (dados inventados)</summary>
+<pre>python3 scripts/report.py evidence/sample-auth.log</pre>
+<h4>O que fazer agora</h4><ol><li>Bloqueie o endereço no firewall, ou use uma ferramenta como o fail2ban.</li><li>Passe a entrar por chave SSH e desative o login por senha (teste a chave em outra janela antes de fechar a atual).</li><li>Volte a conferir o log: um login aceito desse endereço muda o resultado.</li></ol>
+<h4>O que foi visto, por endereço de origem</h4>
+<section class="source"><h5>203.0.113.10</h5><p>6 senhas erradas: passou do limite. Nas linhas lidas não há login aceito deste endereço depois disso.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd>root, admin, ubuntu</dd><dt>Primeira</dt><dd>01/12 03:12:45</dd><dt>Última</dt><dd>01/12 03:12:58</dd></dl></section>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 9</li><li>Linhas de login SSH entendidas: 6</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul>
+<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
+</details>
+<h3>Usuário que errou a senha</h3>
+<div class="verdict below"><p class="label">Nada acima do limite</p><p class="answer">Nas linhas entendidas, nenhum endereço chegou a 5 senhas erradas em 5 minutos.</p></div>
+<details><summary>Ver o relatório completo (dados inventados)</summary>
+<pre>python3 scripts/report.py evidence/scenario-typo-auth.log</pre>
+<h4>O que fazer agora</h4><ol><li>Confira se os logins aceitos listados abaixo são de pessoas que você conhece.</li><li>Se desconfiar de algo, analise um período maior do log.</li></ol>
+<h4>O que foi visto, por endereço de origem</h4>
+<section class="source"><h5>192.0.2.10</h5><p>3 senhas erradas e depois um login foi aceito para o usuário “deploy” em 01/12 09:01:41. Abaixo do limite; parece erro de digitação.</p><dl><dt>Senhas erradas</dt><dd>3</dd><dt>Usuários tentados</dt><dd>deploy</dd><dt>Primeira</dt><dd>01/12 09:01:12</dd><dt>Última</dt><dd>01/12 09:01:27</dd></dl></section>
+<h4>Logins aceitos</h4><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p><ul><li>deploy, de 192.0.2.10: 1 login</li></ul>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 7</li><li>Linhas de login SSH entendidas: 4</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul>
+<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
+</details>
+<h3>Scanner conhecido da própria rede</h3>
+<div class="verdict attempt"><p class="label">Limite atingido por endereço conhecido</p><p class="answer">Um endereço que você marcou como conhecido passou do limite de senhas erradas; confirme com o responsável.</p></div>
+<details><summary>Ver o relatório completo (dados inventados)</summary>
+<pre>python3 scripts/report.py evidence/scenario-known-scanner-auth.log --known 198.51.100.20</pre>
+<h4>O que fazer agora</h4><ol><li>Confirme com o responsável pelo endereço conhecido que a atividade era dele.</li><li>Ajuste a credencial ou o agendamento que está errando a senha.</li></ol>
+<h4>O que foi visto, por endereço de origem</h4>
+<section class="source"><h5>198.51.100.20</h5><p>6 senhas erradas: passou do limite, mas você marcou este endereço como conhecido. Confirme com o responsável; não bloqueie sem falar com ele.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd>scanuser</dd><dt>Primeira</dt><dd>01/12 01:00:02</dd><dt>Última</dt><dd>01/12 01:00:07</dd></dl></section>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 9</li><li>Linhas de login SSH entendidas: 6</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul>
+<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
+</details>
+<h2>Para quem é</h2>
+<ul>
+<li>Quem cuida de poucos servidores Linux e não tem uma equipe de segurança.</li>
+<li>Analista júnior aprendendo triagem de alertas.</li>
+</ul>
+<p>Wazuh e fail2ban já detectam e bloqueiam força bruta, e fazem isso em tempo real. Esta ferramenta não
+os substitui: ela só explica a triagem, em especial a pergunta “o invasor entrou?”. Não é um SIEM.</p>
+<h2>Como rodar em 5 minutos</h2>
+<p>Precisa de Git e Python 3.10 ou mais novo. Nada para instalar além disso. No Windows, use <code>py</code>
+no lugar de <code>python3</code>.</p>
+<pre>git clone https://github.com/natannn14/blue-team-soc-lab.git
+cd blue-team-soc-lab
+python3 scripts/report.py</pre>
+<p>Abra o arquivo <code>report.html</code> no navegador. Para usar o seu log, no servidor Linux:</p>
+<pre>sudo journalctl -t sshd -t sshd-session -o short-iso &gt; ssh.log
+python3 scripts/report.py ssh.log</pre>
+<p>Se o servidor grava em arquivo, use uma cópia de <code>/var/log/auth.log</code> (Debian, Ubuntu) ou
+<code>/var/log/secure</code> (Fedora, RHEL). O log tem endereços e nomes de usuário: analise no seu computador
+e não o envie a ninguém sem autorização.</p>
+<h2>Limites</h2>
+<ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
+<p class="note">Esta página não recebe arquivos: tudo roda no seu computador. Projeto de estudo de um estudante
+de Engenharia de Computação; o relatório e esta página foram escritos com ajuda de IA.</p>
+</main>
+</body>
+</html>

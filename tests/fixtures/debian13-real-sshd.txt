@@ -1,0 +1,31 @@
+2027-01-01T06:05:08.008234+00:00 lab sshd[1050]: Server listening on 0.0.0.0 port 22.
+2027-01-01T06:05:08.008322+00:00 lab sshd[1050]: Server listening on :: port 22.
+2027-01-01T06:05:08.159999+00:00 lab sshd-session[1053]: pam_unix(sshd:auth): authentication failure; logname=root uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1  user=deploy
+2027-01-01T06:05:10.068649+00:00 lab sshd-session[1053]: Failed password for deploy from 127.0.0.1 port 32960 ssh2
+2027-01-01T06:05:11.648027+00:00 lab sshd-session[1053]: Connection closed by authenticating user deploy 127.0.0.1 port 32960 [preauth]
+2027-01-01T06:05:11.837036+00:00 lab sshd-session[1058]: pam_unix(sshd:auth): authentication failure; logname=root uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1  user=deploy
+2027-01-01T06:05:13.465612+00:00 lab sshd-session[1058]: Failed password for deploy from 127.0.0.1 port 41242 ssh2
+2027-01-01T06:05:13.543927+00:00 lab sshd-session[1058]: Connection closed by authenticating user deploy 127.0.0.1 port 41242 [preauth]
+2027-01-01T06:05:13.691998+00:00 lab sshd-session[1063]: pam_unix(sshd:auth): authentication failure; logname=root uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1  user=deploy
+2027-01-01T06:05:15.478908+00:00 lab sshd-session[1063]: Failed password for deploy from 127.0.0.1 port 41250 ssh2
+2027-01-01T06:05:17.212014+00:00 lab sshd-session[1063]: Connection closed by authenticating user deploy 127.0.0.1 port 41250 [preauth]
+2027-01-01T06:05:17.322677+00:00 lab sshd-session[1068]: Invalid user admin from 127.0.0.1 port 41252
+2027-01-01T06:05:17.327067+00:00 lab sshd-session[1068]: pam_unix(sshd:auth): check pass; user unknown
+2027-01-01T06:05:17.327127+00:00 lab sshd-session[1068]: pam_unix(sshd:auth): authentication failure; logname=root uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1 
+2027-01-01T06:05:19.419541+00:00 lab sshd-session[1068]: Failed password for invalid user admin from 127.0.0.1 port 41252 ssh2
+2027-01-01T06:05:20.508412+00:00 lab sshd-session[1068]: Connection closed by invalid user admin 127.0.0.1 port 41252 [preauth]
+2027-01-01T06:05:20.626142+00:00 lab sshd-session[1072]: pam_unix(sshd:auth): authentication failure; logname=root uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1  user=root
+2027-01-01T06:05:23.062836+00:00 lab sshd-session[1072]: Failed password for root from 127.0.0.1 port 41944 ssh2
+2027-01-01T06:05:24.918931+00:00 lab sshd-session[1072]: Connection closed by authenticating user root 127.0.0.1 port 41944 [preauth]
+2027-01-01T06:05:25.026623+00:00 lab sshd-session[1077]: Invalid user oracle from 127.0.0.1 port 41948
+2027-01-01T06:05:25.029960+00:00 lab sshd-session[1077]: pam_unix(sshd:auth): check pass; user unknown
+2027-01-01T06:05:25.030007+00:00 lab sshd-session[1077]: pam_unix(sshd:auth): authentication failure; logname=root uid=0 euid=0 tty=ssh ruser= rhost=127.0.0.1 
+2027-01-01T06:05:26.707592+00:00 lab sshd-session[1077]: Failed password for invalid user oracle from 127.0.0.1 port 41948 ssh2
+2027-01-01T06:05:26.943773+00:00 lab sshd-session[1077]: Connection closed by invalid user oracle 127.0.0.1 port 41948 [preauth]
+2027-01-01T06:05:27.081384+00:00 lab sshd-session[1081]: Accepted password for deploy from 127.0.0.1 port 41950 ssh2
+2027-01-01T06:05:27.083085+00:00 lab sshd-session[1081]: pam_unix(sshd:session): session opened for user deploy(uid=1000) by root(uid=0)
+2027-01-01T06:05:27.083719+00:00 lab sshd-session[1081]: pam_systemd(sshd:session): Failed to connect to system bus: No such file or directory
+2027-01-01T06:05:27.088220+00:00 lab sshd-session[1081]: pam_env(sshd:session): Unable to open env file: /etc/default/locale
+2027-01-01T06:05:27.091210+00:00 lab sshd-session[1089]: Received disconnect from 127.0.0.1 port 41950:11: disconnected by user
+2027-01-01T06:05:27.091356+00:00 lab sshd-session[1089]: Disconnected from user deploy 127.0.0.1 port 41950
+2027-01-01T06:05:27.091800+00:00 lab sshd-session[1081]: pam_unix(sshd:session): session closed for user deploy
