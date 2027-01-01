@@ -8,7 +8,7 @@ a rule without tuning notes is not ready for a real SOC.
 | :--- | :--- | :--- | :--- |
 | SSH brute-force (5 failures / 5 min / same IP) | T1110 Brute Force | **Deployed** on Wazuh 4.14.11 (2026-12-15), validated with `wazuh-logtest` and a live brute force: [report](../reports/phase4-siem-detection.md) | `wazuh-ssh-bruteforce.xml` |
 | SSH brute-force (Sigma) | T1110 Brute Force | `test` status, portable format; threshold checked against the sample log by a unit test | `sigma-ssh-bruteforce.yml` |
-| Login succeeded after a brute force (same IP, 10 min) | T1110 + T1078 | **Exercise, not deployed, not validated in Wazuh.** Wazuh ships a similar rule, `40112`, but it may not follow `100002`; see the comparison below | `wazuh-ssh-bruteforce-then-success.xml` |
+| Login succeeded after a brute force (same IP, 10 min) | T1110 + T1078 | **Exercise, not deployed, not validated in Wazuh.** Wazuh ships a similar rule, `40112`, which did not fire after `100002` in a `wazuh-logtest` run; see the comparison below | `wazuh-ssh-bruteforce-then-success.xml` |
 
 ## What Wazuh already ships
 
@@ -18,22 +18,70 @@ version this lab runs, not from a side-by-side test.
 
 | Custom rule | Closest stock rule | Custom: threshold, window, level | Stock: threshold, window, level | What the custom rule changes |
 | :--- | :--- | :--- | :--- | :--- |
-| `100002` | [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | 5 failures, 300 s, level 10 | 8 failures, 120 s, level 10 | Lower threshold and longer window, so it sees slower guessing. More false positives. Same idea |
+| `100002` | [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | 5 failures, 300 s, level 10 | 8 failures, 120 s, level 10 | Lower threshold and longer window, so it sees slower guessing. More false positives. **Cost, seen in `wazuh-logtest`:** with it installed, 8 failures for an existing user did not fire `5763`, and the login that followed raised no compromise alert ([details](#what-100002-costs)). Not fixed |
 | `100003` | [`5710`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | single event, level 5 | single event, level 5 | Only picks out the `lab-` users of the live demo. No detection value outside it |
 | `100004` | [`5712`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | 5 failures, 300 s, level 10 | 8 failures, 120 s, level 10 | Same as `5712` for the demo's `lab-` users, with the threshold of `100002` |
-| `100005` | [`40112`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0280-attack_rules.xml) | success up to 600 s after `100002`, level 13 | success up to 240 s after an `authentication_failures` alert from a rule loaded before it, level 12 | Longer window, one level higher. Follows only `100002`, which by the source `40112` does not (not tested) |
+| `100005` | [`40112`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0280-attack_rules.xml) | success up to 600 s after `100002`, level 13 | success up to 240 s after an `authentication_failures` alert from a rule loaded before it, level 12 | Longer window, one level higher. Meant to follow `100002`, which `40112` did not in the `wazuh-logtest` run. Never tested; whether it can link to `100002` depends on file names, see below |
 
-**Decision: on hold.** An earlier version of this page chose `40112` and said it already
-covers a login after `100002`, because `100002` is in the `authentication_failures` group.
-The rule loader in the `v4.14.11` source indicates otherwise: `40112` only remembers alerts
-of rules loaded before it, and files are loaded by name, so `100002` comes too late.
-`40112` would still follow the stock `5712` and `5763`. None of this has been run.
-`100005` stays an exercise, not deployed, until the
-[runbook](../docs/wazuh-logtest-40112-runbook.md) has been run.
+**Decision (2026-12-31): the gap is recorded and nothing new is deployed.** On the
+manager tested (direct install on `srv-npc`), the stock rule `40112` works, but it did
+not fire on a success after `100002`. **A success after only `100002` raises no
+compromise alert.** For an existing user that held even after eight failures (`M5`).
 
-**The gap that remains:** both rules need a brute-force alert first. A login that
-succeeds *during* the failures, before the threshold, matches neither. Only the offline
-replay (`scripts/demo.py`) reports that case today.
+Observed with `wazuh-logtest`
+([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)):
+
+- `M1`: five failed passwords ended as `5760` four times and then `100002`. The success
+  from the same address ended as `5715`: `40112` was tried and did not match.
+- `S1`: eight failures for unknown users ended as `5712`, and the success fired `40112`.
+- `M5`: eight failures for one existing user. The fifth ended as `100002`, the eighth as
+  `5760` with `5763` tried and not matched, and the success as `5715`.
+
+Explained by the source, not by the run: Wazuh `v4.14.11` loads rule files by name, and
+`40112` only remembers alerts of rules loaded before it, so `100002` comes too late. The
+manager reports `v4.14.11`, revision `rc2`, which is the stage the tag's own
+[`VERSION.json`](https://github.com/wazuh/wazuh/blob/v4.14.11/VERSION.json) states. An earlier version of this page chose the stock rule,
+assuming the group name `authentication_failures` was enough.
+
+Limits: `wazuh-logtest` does not prove agent delivery, decoding of the real log format or
+active response. Also checked on the server: `100002` is present, `100005` is absent,
+`100003`/`100004` are present, and no local rule matched the override search. Not reported:
+the `<ruleset>` block, the full file that holds `100002`, the installed stock rules, the
+malicious IP list and controls `S2` to `S5`.
+
+`100005` stays an exercise, not deployed, and it is **not** the fix: it was never tested.
+
+**File names differ, and load order depends on them.** The repo's
+`wazuh-ssh-bruteforce.xml` is deployed on that server as `ssh-bruteforce.xml`. With the
+repo names, `wazuh-ssh-bruteforce-then-success.xml` sorts before the `100002` file, so by
+the source `100005` would never match. Next to the server's `ssh-bruteforce.xml` it would
+sort after it, so that reason does not hold there. Neither case has been run.
+
+**Other gap:** `40112` needs a brute-force alert first. A login that succeeds *during*
+the failures, before the threshold, does not get it. Only the offline replay
+(`scripts/demo.py`) reports that case, and it is not a live detection.
+
+## What `100002` costs
+
+This is a cost of a rule written in this repo, and it is **not fixed**.
+
+**Observed** (`M5`, `wazuh-logtest`): with `100002` installed, eight failed passwords for
+an existing user from one address did not fire the stock `5763`, and the login that
+followed raised no compromise alert. The brute force itself was still alerted, by
+`100002` on the fifth failure.
+
+**Explained by the source, not proven:** `100002` is the cause. When it fires, it marks
+the most recent earlier `5760` alert with level 10, and the fifth failure is stored as
+`100002`, not as `5760`. `5763` (8 failures in 120 s, level 10) stops counting at an alert
+already marked with its level or higher, so it never collects enough, and the `40112` that
+would follow it never gets an alert to use. Unknown users go through `5710`/`5712`, which
+`100002` does not count.
+
+**Pending control** (case `M6` of the
+[runbook](../docs/wazuh-logtest-40112-runbook.md#case-m6-control-without-100002-pending)):
+the same lines on a manager without `100002`, on a throwaway manager or in CI, never by
+removing the rule from the server in use. Not tested either: more than eight failures,
+and active response. Changing the rule is a separate decision.
 
 ## SSH Brute-Force
 
@@ -80,7 +128,7 @@ must keep returning *possible compromise* for `scenario-compromise-auth.log`.
 
 ## Checking the comparison on a Wazuh manager
 
-Not done yet. The question is whether `40112` fires on a success after `100002`; reading
-the source predicts that it does **not**. The exact commands, controls and decision table
-are in the [`wazuh-logtest` runbook](../docs/wazuh-logtest-40112-runbook.md). It uses only
-read-only commands and `wazuh-logtest`. Update this page only after running it.
+Cases `M1`, `S1` and `M5` were run on 2026-12-31; the result is the decision above. The exact
+commands, controls and decision table are in the
+[`wazuh-logtest` runbook](../docs/wazuh-logtest-40112-runbook.md). It uses only read-only
+commands and `wazuh-logtest`. Still open: the control `M6`, and the unreported preconditions and `S2` to `S5`.

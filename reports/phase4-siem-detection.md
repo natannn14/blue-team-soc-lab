@@ -61,9 +61,11 @@ window. It would have a higher level than `100002`, because it means
 a likely compromise and should lead straight to containment and
 credential reset. This rule is not written or tested yet.
 
-**Update, 2026-12-31:** Wazuh already ships this detection as stock rule
-`40112` (level 12, success within 240 s of an `authentication_failures`
-alert from the same IP). A custom version was written as `100005`, compared
-with it and not deployed. See `detections/README.md`. Reading the Wazuh source
-later showed that `40112` may not follow `100002`; this is not tested yet
-(`docs/wazuh-logtest-40112-runbook.md`).
+**Update, 2026-12-31:** Wazuh has a stock rule for this idea, `40112` (level 12,
+success within 240 s of an `authentication_failures` alert from the same IP). A custom
+version was written as `100005` and not deployed. With `wazuh-logtest` on the direct
+install on `srv-npc`, not on the Docker stack of this report, `40112` fired after the
+stock `5712` but not on a success after `100002`
+(`evidence/phase6-wazuh-logtest-40112.txt`). A success after only `100002` therefore
+raises no compromise alert. In a later run, eight failures for an existing user did
+not fire the stock `5763` with `100002` installed. See `detections/README.md`.
