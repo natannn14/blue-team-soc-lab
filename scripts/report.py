@@ -607,10 +607,12 @@ def _main_case(file_name, known):
 def _case_row(file_name, known, title):
     result = analyze(read_log(ROOT / "evidence" / file_name), known)
     warnings = "".join(f'<p class="warning">{escape(w)}</p>' for w in result.warnings)
+    # Each label must make sense alone: a screen reader can list them out of context.
+    which = "do scanner" if result.known_only else {ATTEMPTED: "da tentativa", BELOW: "do erro"}.get(result.kind, "do caso")
     return (f'<li class="row {result.kind}">\n'
             f'<div class="row-head"><h3>{escape(title)}</h3><p class="label">{result.label}</p></div>\n'
             f"<div><p>{escape(case_sentence(result))}</p>{warnings}\n"
-            "<details><summary>Ver detalhes</summary>\n"
+            f"<details><summary>Ver detalhes {which}</summary>\n"
             f'<div class="detail">{_command(file_name, known)}\n'
             f"<h4>O que fazer agora</h4>{_items(next_steps(result), 'ol')}\n"
             f"{evidence_html(result, 4)}</div></details></div>\n</li>")
@@ -636,7 +638,7 @@ def site():
 <h2 id="rodar-t">Rode com três comandos</h2>
 <p>Precisa de Git e Python 3.10 ou mais novo. No Windows, use <code>py</code> no lugar de <code>python3</code>.</p>
 <pre><code>git clone {REPO_URL}.git</code><code>cd blue-team-soc-lab</code><code>python3 scripts/report.py</code></pre>
-<p>Depois, abra o arquivo report.html no navegador.</p>
+<p>Abra report.html no navegador.</p>
 <details><summary>Usar meu próprio log</summary>
 <div class="detail">
 <p>No servidor Linux:</p>

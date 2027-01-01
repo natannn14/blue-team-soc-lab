@@ -158,7 +158,7 @@ footer p { border-top: 1px solid var(--border); padding-top: 1rem; max-width: no
 <h2 id="rodar-t">Rode com três comandos</h2>
 <p>Precisa de Git e Python 3.10 ou mais novo. No Windows, use <code>py</code> no lugar de <code>python3</code>.</p>
 <pre><code>git clone https://github.com/natannn14/blue-team-soc-lab.git</code><code>cd blue-team-soc-lab</code><code>python3 scripts/report.py</code></pre>
-<p>Depois, abra o arquivo report.html no navegador.</p>
+<p>Abra report.html no navegador.</p>
 <details><summary>Usar meu próprio log</summary>
 <div class="detail">
 <p>No servidor Linux:</p>
@@ -174,7 +174,7 @@ e não o envie a ninguém sem autorização.</p>
 <li class="row attempt">
 <div class="row-head"><h3>Muitas senhas erradas seguidas</h3><p class="label">Tentativa de invasão</p></div>
 <div><p>6 senhas erradas de um só endereço. O log não mostra login aceito dele.</p>
-<details><summary>Ver detalhes</summary>
+<details><summary>Ver detalhes da tentativa</summary>
 <div class="detail"><pre><code>python3 scripts/report.py evidence/sample-auth.log</code></pre>
 <h4>O que fazer agora</h4><ol><li>Bloqueie o endereço no firewall, ou use uma ferramenta como o fail2ban.</li><li>Passe a entrar por chave SSH e desative o login por senha (teste a chave em outra janela antes de fechar a atual).</li><li>Volte a conferir o log: um login aceito desse endereço muda o resultado.</li></ol>
 <h4>O que foi visto, por endereço de origem</h4>
@@ -184,7 +184,7 @@ e não o envie a ninguém sem autorização.</p>
 <li class="row below">
 <div class="row-head"><h3>Usuário que errou a senha</h3><p class="label">Nada acima do limite</p></div>
 <div><p>3 senhas erradas, abaixo do limite, e depois um login. Provável erro de digitação.</p>
-<details><summary>Ver detalhes</summary>
+<details><summary>Ver detalhes do erro</summary>
 <div class="detail"><pre><code>python3 scripts/report.py evidence/scenario-typo-auth.log</code></pre>
 <h4>O que fazer agora</h4><ol><li>Confira se os logins aceitos listados abaixo são de pessoas que você conhece.</li><li>Se desconfiar de algo, analise um período maior do log.</li></ol>
 <h4>O que foi visto, por endereço de origem</h4>
@@ -195,7 +195,7 @@ e não o envie a ninguém sem autorização.</p>
 <li class="row attempt">
 <div class="row-head"><h3>Scanner conhecido da própria rede</h3><p class="label">Limite atingido por endereço conhecido</p></div>
 <div><p>6 senhas erradas de um endereço marcado como conhecido. Passou do limite: confirme com o responsável.</p>
-<details><summary>Ver detalhes</summary>
+<details><summary>Ver detalhes do scanner</summary>
 <div class="detail"><pre><code>python3 scripts/report.py evidence/scenario-known-scanner-auth.log --known 198.51.100.20</code></pre>
 <h4>O que fazer agora</h4><ol><li>Confirme com o responsável pelo endereço conhecido que a atividade era dele.</li><li>Ajuste a credencial ou o agendamento que está errando a senha.</li></ol>
 <h4>O que foi visto, por endereço de origem</h4>

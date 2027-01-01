@@ -89,7 +89,10 @@ def _iso_time(match):
         return local, None
     if zone == "Z":
         return local, timedelta(0)
-    offset = timedelta(hours=int(zone[1:3]), minutes=int(zone[-2:]))
+    hours, minutes = int(zone[1:3]), int(zone[-2:])
+    if hours > 14 or minutes > 59:  # no such offset; the line is counted as not evaluated
+        raise ValueError("invalid UTC offset")
+    offset = timedelta(hours=hours, minutes=minutes)
     return local, -offset if zone[0] == "-" else offset
 
 
@@ -145,12 +148,11 @@ def scan(lines):
                     local = parsed.replace(year=year)
                 except ValueError:  # Feb 29 carried into a common year
                     local = parsed.replace(year=year, month=3, day=1)
-        except ValueError:
+            stamp = local - (line_offset or timedelta(0))
+        except (ValueError, OverflowError):  # impossible date, offset or year
             log.unread.append(match["message"])
             continue
-        stamp = local
         if line_offset is not None:
-            stamp = local - line_offset
             log.utc = True
         log.understood += 1
         if failed:

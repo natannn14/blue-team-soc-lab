@@ -292,6 +292,11 @@ class SiteTest(unittest.TestCase):
         self.assertNotIn("<button", html)
         self.assertIn('<meta name="description" content="', html)
 
+    def test_every_details_label_is_unique(self):
+        labels = re.findall(r"<summary>(.*?)</summary>", report.site())
+        self.assertEqual(len(labels), 6)
+        self.assertEqual(len(set(labels)), len(labels), labels)
+
     def test_page_is_light(self):
         fonts = sum((ROOT / "docs" / name).stat().st_size for name in FONT_FILES)
         self.assertLess(fonts, 36 * 1024)
