@@ -45,11 +45,13 @@ succeeded.
 ## 4. What is still open (30 seconds)
 - The CVE assessment needs a real Trivy scan of the lab image and a
   rescan after the fix, pinned by digest.
-- "Login succeeded after a brute force" is not my idea: Wazuh ships a rule
-  for it, `40112`. The repo's `100005` is an exercise and is not deployed.
-  Reading the source, I expect `40112` not to follow my custom `100002`,
-  but I have not run that test yet
-  (`docs/wazuh-logtest-40112-runbook.md`).
+- "Login succeeded after a brute force" is a known gap. Wazuh has a stock
+  rule, `40112`. With `wazuh-logtest` on my server it fired after Wazuh's own
+  `5712`, but not after my custom `100002`. The source explains it by load
+  order. So a success after only `100002` raises no compromise alert. My
+  `100005` is an untested exercise, not the fix. I also predict, but have not
+  tested, that `100002` keeps the stock `5763` from firing
+  (`docs/wazuh-logtest-40112-runbook.md`, case `M5`).
 - The detection is lab-tested, not tuned on production traffic.
 
 ## 5. Questions I should be ready for

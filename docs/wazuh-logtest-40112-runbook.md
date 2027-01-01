@@ -1,14 +1,17 @@
 # Runbook: does stock rule `40112` fire after custom rule `100002`?
 
-**Status: not done yet.** Nobody has run this test. Every "expected" below comes from
-reading the Wazuh `v4.14.11` source, not from output of a manager. Nothing here is validated.
+**Status: `M1` and `S1` run on 2026-12-31**, on the direct install on `srv-npc`, manager
+active. Both matched the prediction ([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)).
+P1, P3 (which rules exist) and the override half of P5 were reported afterwards. P2, P4, the
+full file of `100002`, the IP list and `S2` to `S5` were not. `M2` to `M4` do not apply,
+because `M1` did not fire `40112`. `M5` has **not** been run.
 
 **Question:** five failed SSH logins fire `100002`; then a login from the same IP succeeds.
 Does the stock rule `40112` fire on that success?
 
-**Prediction from the source: no.** `40112` only remembers alerts of rules that were
-already loaded when `40112` itself was read, and `100002` is loaded after it
-([why](#what-the-source-says)). The controls below are built to show whether that is right.
+**Answer on that manager: no.** The source gives the reason: `40112` only remembers alerts
+of rules that were already loaded when `40112` itself was read, and `100002` is loaded after
+it ([why](#what-the-source-says)). The run shows the behavior, not the reason.
 
 **Scope:** read-only commands and `wazuh-logtest`. No restart, no rule or config change, no
 live attack. All addresses are documentation addresses (TEST-NET, RFC 5737).
@@ -60,7 +63,9 @@ m /var/ossec/bin/wazuh-control info
 ```
 
 Look at `WAZUH_VERSION`. This runbook was written from `v4.14.11`; with another version the
-predictions may not hold. Result: `________`
+predictions may not hold. Result (2026-12-31): `v4.14.11`, revision `rc2`, type `server`.
+`rc2` is not a mismatch: the tag's
+[`VERSION.json`](https://github.com/wazuh/wazuh/blob/v4.14.11/VERSION.json) has `"stage": "rc2"`.
 
 **P2. Where rules are loaded from.**
 
@@ -71,7 +76,7 @@ m ls /var/ossec/etc/rules
 
 Expected: `rule_dir` entries `ruleset/rules` and `etc/rules`. Write down the custom file
 names: files from both directories are loaded in order of **file name**, so a name starting
-with a letter loads after `0280-attack_rules.xml`. Result: `________`
+with a letter loads after `0280-attack_rules.xml`. Result: not reported.
 
 **P3. Which custom rules exist.**
 
@@ -84,7 +89,8 @@ m grep -rnE 'id="(100002|100003|100004|100005)"' /var/ossec/etc/rules
 - `100003`/`100004` may be listed (live demo). They do not interfere: `100003` only matches
   users starting with `lab-`, and no line below uses one.
 
-Result: `________`
+Result (2026-12-31): `100002` in `ssh-bruteforce.xml` (the repo calls that file
+`wazuh-ssh-bruteforce.xml`), `100003` and `100004` in `soclab-live.xml`, no `100005`.
 
 Check that `100002` is the rule in this repo (`frequency="5"`, `timeframe="300"`,
 `if_matched_sid` 5760, group `authentication_failures`), using the file name printed above:
@@ -94,27 +100,30 @@ read -r -p 'file that holds 100002: ' F
 m cat "/var/ossec/etc/rules/$F"
 ```
 
+Result: full file not reported. Its line 11 shows level 10, `frequency="5"`, `timeframe="300"`.
+
 **P4. Stock rules present in this install.**
 
 ```bash
-m grep -nE -A4 'id="(5710|5712|5715|5760)"' /var/ossec/ruleset/rules/0095-sshd_rules.xml
+m grep -nE -A4 'id="(5710|5712|5715|5760|5763)"' /var/ossec/ruleset/rules/0095-sshd_rules.xml
 m grep -nE -A8 'id="40112"' /var/ossec/ruleset/rules/0280-attack_rules.xml
 ```
 
 Expected for `40112`: `timeframe="240"`, `if_group authentication_success`,
-`if_matched_group authentication_failures`, `same_source_ip`. Result: `________`
+`if_matched_group authentication_failures`, `same_source_ip`. Result: not reported.
 
 **P5. Nothing local overrides or competes.**
 
 ```bash
-m grep -rnE 'overwrite="yes"|id="(5710|5712|5715|5760|40112)"|<if_sid>5715|<if_group>authentication_success' /var/ossec/etc/rules
+m grep -rnE 'overwrite="yes"|id="(5710|5712|5715|5760|5763|40112)"|<if_sid>5715|<if_group>authentication_success' /var/ossec/etc/rules
 m grep -E '^"?(192\.0\.2|198\.51\.100|203\.0\.113)\.' /var/ossec/etc/lists/malicious-ioc/malicious-ip
 ```
 
 Expected: no output from either (the second may also say the file does not exist). A local
 override of `40112` changes what is being tested. A TEST-NET address in the malicious IP list
 would let stock rule `99903` (level 14) take the success line before `40112` (level 12) is
-tried. Result: `________`
+tried. Result (2026-12-31): the first command, without `5763` in its pattern, printed nothing.
+The IP list was not reported.
 
 ## Step 2: how to read the runs
 
@@ -152,9 +161,9 @@ show M1
 
 | Line | Expected by reading the rules | Result |
 | :--- | :--- | :--- |
-| 1 to 4 | `5760` | `____` |
-| 5 | `100002` | `____` |
-| 6 | `5715`, with `Trying rule: 40112` and no match | `____` |
+| 1 to 4 | `5760` | `5760` (2026-12-31) |
+| 5 | `100002` | `100002` (2026-12-31) |
+| 6 | `5715`, with `Trying rule: 40112` and no match | `5715`, tried, no match (2026-12-31) |
 
 - Line 5 is `100002`: the counter works and nothing else took the line. If it is not, stop:
   the success line cannot be interpreted.
@@ -187,7 +196,8 @@ EOF
 show S1
 ```
 
-Expected: lines 1 to 7 `5710`, line 8 `5712`, line 9 `40112`. Result: `________`
+Expected: lines 1 to 7 `5710`, line 8 `5712`, line 9 `40112`. Result (2026-12-31): as
+expected, with `*Rule 40112 matched` on line 9.
 
 If line 9 is `40112`, the rule works here and the same success line is able to fire it: a
 `5715` in M1 then points at the alert that came before, not at the rule. It does not prove the
@@ -211,7 +221,7 @@ EOF
 show S2
 ```
 
-Expected: line 9 `5715`. Proves `40112` in S1 depended on the address. Result: `________`
+Expected: line 9 `5715`. Proves `40112` in S1 depended on the address. Result: not reported.
 
 **S3, one failure short of the threshold.**
 
@@ -231,7 +241,7 @@ show S3
 ```
 
 Expected: no `5712`, last line `5715`. Proves failures alone are not enough for `40112`; it
-needs a composite alert. Result: `________`
+needs a composite alert. Result: not reported.
 
 **S4, success with no failures before it.**
 
@@ -243,7 +253,7 @@ EOF
 show S4
 ```
 
-Expected: `5715`. Result: `________`
+Expected: `5715`. Result: not reported.
 
 **S5, success after the 240 s window.** The window uses the clock of the manager when each
 line arrives, not the date written in the line, so this one really waits 260 s. It stays
@@ -270,7 +280,7 @@ show S5
 ```
 
 Expected: line 8 `5712`, line 9 `5715` even though the dates in the lines are one second
-apart. Only meaningful if S1 fired `40112`. Result: `________`
+apart. Only meaningful if S1 fired `40112`. Result: not reported.
 
 ## Step 5: only if M1 fired `40112` (M2 to M4)
 
@@ -326,26 +336,72 @@ show M4
 ```
 
 Expected for M2 to M4, if `40112` really follows `100002`: the success line is `5715`.
-Results: M2 `____` M3 `____` M4 `____`
+Results: not applicable, M1 did not fire `40112`.
+
+## Case M5: does `100002` silence `5763`?
+
+**Not run.** Run Step 0 and Step 2 first, in the same shell. Eight failed passwords for
+existing-user style names, then a success, same address. It is enough for the stock `5763`
+(8 failures in 120 s) if `100002` does not get in the way.
+
+```bash
+# case M5: failed=8 kind=password ip=203.0.113.45 success=203.0.113.45 wait=0
+lt -v > "$OUT/M5.txt" <<'EOF'
+Dec  1 03:12:45 ubuntu sshd[1234]: Failed password for root from 203.0.113.45 port 52341 ssh2
+Dec  1 03:12:47 ubuntu sshd[1234]: Failed password for admin from 203.0.113.45 port 52342 ssh2
+Dec  1 03:12:49 ubuntu sshd[1234]: Failed password for ubuntu from 203.0.113.45 port 52343 ssh2
+Dec  1 03:12:52 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52344 ssh2
+Dec  1 03:12:55 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52345 ssh2
+Dec  1 03:12:57 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52346 ssh2
+Dec  1 03:12:59 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52347 ssh2
+Dec  1 03:13:01 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52348 ssh2
+Dec  1 03:13:04 ubuntu sshd[1234]: Accepted password for deploy from 203.0.113.45 port 52349 ssh2
+EOF
+show M5
+```
+
+| Line | Predicted by reading the source | Result |
+| :--- | :--- | :--- |
+| 1 to 4 | `5760` | not run |
+| 5 | `100002` | not run |
+| 6 to 8 | `5760`; line 8 is **not** `5763` | not run |
+| 9 | `5715`, with `Trying rule: 40112` and no match | not run |
+
+| Observed | What it shows |
+| :--- | :--- |
+| Line 5 is not `100002` | The setup differs from the assumptions. Nothing can be concluded |
+| Line 8 `5760`, line 9 `5715` | As predicted: with `100002` loaded, eight failures and a success raised no compromise alert. It does not by itself prove `100002` is the cause: check with P4 and P5 that `5763` exists and is not overridden |
+| Line 8 `5763`, line 9 `40112` | The prediction is wrong: `100002` did not silence `5763`, and a success after eight failures is detected |
+| Line 8 `5763`, line 9 `5715` | `5763` is not silenced, but `40112` did not follow it: the load-order reading needs another look |
+| Line 8 `5760`, line 9 `40112` | Something else supplied the earlier alert. No conclusion; read the full output |
+
+Proving the cause would need a run with `100002` unloaded, which is a rule change and is
+outside this runbook. A logtest session also handles one line at a time, while a running
+manager matches rules on several threads, so a fast real burst could behave differently.
 
 ## Decision table
 
 | Observed | Conclusion | Change in `detections/README.md` |
 | :--- | :--- | :--- |
-| S1 `40112`, M1 line 6 `5715` (predicted) | On this manager `40112` works but does not cover `100002` | Drop "use `40112`". Record that a success after `100002` alone is not detected. Deciding to deploy `100005` is a separate change, see the note below |
-| S1 `40112`, M1 line 6 `40112`, M2 to M4 all `5715` | `40112` does follow `100002`. The load-order reading below is wrong or does not apply | Keep "use `40112`", remove the load-order warning, mark it checked with `wazuh-logtest` only |
+| S1 `40112`, M1 line 6 `5715` (predicted) | On this manager `40112` works but does not cover `100002` | Drop the old choice of the stock rule. Record that a success after `100002` alone is not detected. Deciding to deploy `100005` is a separate change, see the note below |
+| S1 `40112`, M1 line 6 `40112`, M2 to M4 all `5715` | `40112` does follow `100002`. The load-order reading below is wrong or does not apply | Go back to the stock rule, remove the load-order warning, mark it checked with `wazuh-logtest` only |
 | M1 `40112`, and M2, M3 or M4 also `40112` | Something other than `100002` is providing the match, or the reading of the address or window is wrong | No decision. Keep the output and find the earlier alert |
 | S1 line 9 is not `40112` | The control failed: nothing can be concluded about `100002` | No change. Check P2 to P5 and that line 8 was `5712` |
 | S2 or S5 show `40112` | The reading of `same_source_ip` or of the window is wrong | No decision until explained |
 | M1 line 5 is not `100002`, or line 6 is another rule | The setup differs from the assumptions | No change. Record which rule appeared |
 
+**Row that applied on 2026-12-31: the first one.**
+
 Whatever the result, it is a `wazuh-logtest` result: it says nothing about agent delivery,
 decoding of this host's real log format, or active response.
 
 **Note on `100005`.** It uses `if_matched_sid` 100002, which is only linked if `100002` is
-already loaded. With this repo's file names, `wazuh-ssh-bruteforce-then-success.xml` sorts
-**before** `wazuh-ssh-bruteforce.xml`, so by the source it would never match. A deployment
-would need a file name that sorts after the file holding `100002`.
+already loaded, and load order depends on the file name. With this repo's file names,
+`wazuh-ssh-bruteforce-then-success.xml` sorts **before** `wazuh-ssh-bruteforce.xml`, so by
+the source it would never match. On `srv-npc` the file of `100002` is `ssh-bruteforce.xml`,
+which the repo name of `100005` sorts **after**, so that reason does not hold there. The
+repo and deployed names differ; check the names on the target before deploying anything.
+`100005` is still untested and not deployed.
 
 ## Step 6: save and sanitize the evidence
 
@@ -385,6 +441,19 @@ All links are to the `v4.14.11` tag. These are readings of the code, not observe
   and `100002` asks only for the same address. PAM rule `5503` needs a PAM line, and none is
   used. [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml#L479)
   needs 8.
+- **`5763` after `100002` (the `M5` prediction).** A `frequency` of N is stored as N-2, the
+  number of earlier events needed besides the current one and one more
+  ([rules.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/rules.c#L2317-L2325)):
+  `100002` fires on the fifth alert, `5763` on the eighth. Both search the list of `5760`
+  alerts, newest first. A search stops at an alert whose `matched` is at least the rule's
+  level, and a rule that fires sets `matched` on the most recent earlier alert
+  ([eventinfo.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/eventinfo.c#L234-L261)).
+  Children of the same level are tried in load order, `5763` first
+  ([rules_list.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/rules_list.c#L238-L301)),
+  so on line 5 `5763` is short of events and `100002` takes the line. The event is then
+  stored under `100002`, not under `5760`
+  ([logtest.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/logtest.c#L362-L385)).
+  `100002` fires and marks again every five failures, so `5763` sees at most four unmarked ones.
 - **The stock rules.** [`40112`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0280-attack_rules.xml#L101-L112)
   and [`5715`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml#L137),
   which is in `authentication_success`.
@@ -399,6 +468,6 @@ All links are to the `v4.14.11` tag. These are readings of the code, not observe
   ([logtest.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/logtest.c#L302-L391))
   only keeps the event in the session's memory. `Alert to be generated` is a message.
 
-**Unknown:** what an actual manager does (the whole point of this runbook), whether the
-installed package was built from exactly this source, and whether Wazuh intends the load-order
-behavior. No documentation or issue about it was found.
+**Unknown:** whether the installed package (`v4.14.11`, `rc2`) was built from exactly this
+source, what a running manager does with real agent events, and whether
+Wazuh intends the load-order behavior. No documentation or issue about it was found.

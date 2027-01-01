@@ -21,7 +21,7 @@ class LogtestRunbookTest(unittest.TestCase):
         blocks = [b for b in re.findall(r"```bash\n(.*?)```", text, re.S) if b.startswith("# case ")]
         self.assertEqual(
             [HEADER.match(b).group(1) for b in blocks],
-            ["M1", "S1", "S2", "S3", "S4", "S5", "M2", "M3", "M4"],
+            ["M1", "S1", "S2", "S3", "S4", "S5", "M2", "M3", "M4", "M5"],
         )
         for block in blocks:
             case, failed, kind, ip, success, wait = HEADER.match(block).groups()
