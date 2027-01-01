@@ -56,7 +56,8 @@ def markdown_document_errors(text):
 def markdown_files():
     return sorted(
         path for path in ROOT.rglob("*.md")
-        if ".git" not in path.relative_to(ROOT).parts
+        # .github templates start with YAML front matter, not a title
+        if not {".git", ".github"} & set(path.relative_to(ROOT).parts)
     )
 
 
@@ -112,9 +113,10 @@ class DocsMatchRepoTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_completed_phases_are_not_described_as_planned_elsewhere(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "docs" / "portfolio.md").read_text(encoding="utf-8")
         done = re.findall(r"- \[x\] \*\*Phase (\d+)", readme)
         walkthrough = (ROOT / "docs" / "interview-walkthrough.md").read_text(encoding="utf-8")
+        self.assertTrue(done, "no completed phase found in the roadmap")
         for phase in done:
             self.assertNotRegex(
                 walkthrough,

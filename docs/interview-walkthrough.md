@@ -1,8 +1,8 @@
 # Interview Walkthrough (3 minutes)
 
 How I explain this project in an interview, in plain language first,
-technical detail second. The README is the source of truth for what is
-done; this file is checked against it by `tests/test_docs.py`.
+technical detail second. The README and `docs/portfolio.md` are the source of
+truth for what is done; this file is checked against it by `tests/test_docs.py`.
 
 ## 1. What it is (30 seconds)
 A Blue Team lab that simulates Tier 1 SOC work: hardening a Linux

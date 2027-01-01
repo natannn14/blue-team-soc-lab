@@ -3,11 +3,12 @@
 **Goal:** deploy Wazuh single-node with Docker, onboard a Linux agent,
 install the SSH brute-force rule from `detections/`, simulate failed
 logins against my own lab host, and capture the dashboard alert with a
-UTC timeline. Status: tooling ready, live deployment pending.
+UTC timeline. Status: completed 2026-12-15
+([report](../reports/phase4-siem-detection.md)); the steps stay here to repeat it.
 
 **MITRE ATT&CK:** T1110 Brute Force (TA0006 Credential Access)
 
-## Planned Topology (my lab)
+## Topology (my lab)
 
 ```text
 PC (wired, stays on)                    ThinkPad T14 Gen 2 (16 GB RAM)

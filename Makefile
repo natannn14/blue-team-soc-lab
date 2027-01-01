@@ -1,4 +1,4 @@
-.PHONY: audit test wazuh-test analyze-sample demo demo-scenarios triage
+.PHONY: audit report test wazuh-test analyze-sample demo demo-scenarios triage
 
 audit:
 	python3 scripts/audit_hardening.py
@@ -15,6 +15,10 @@ analyze-sample:
 
 demo:
 	python3 scripts/demo.py
+
+# Plain-language HTML report: make report [LOG=ssh.log]
+report:
+	python3 scripts/report.py $(LOG)
 
 # Same detection, four different outcomes: the verdict depends on what happened next.
 demo-scenarios:
