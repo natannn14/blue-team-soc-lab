@@ -5,6 +5,11 @@
   (see reports/phase4-siem-detection.md).
   A "Failed password" event is logged as rule 5760, a child of 5716,
   so this rule counts 5760.
+  Install this file as 0279-ssh-bruteforce.xml. Rule files load by name, and
+  stock 40112 (0280-attack_rules.xml) only remembers alerts of rules loaded
+  before it: under a name that sorts later, a login that succeeds after this
+  alert raises no compromise alert. Never keep two copies installed.
+  See docs/deploy-100002-load-order.md.
   MITRE ATT&CK: T1110 Brute Force (TA0006 Credential Access)
 -->
 <group name="local,sshd,brute_force,">

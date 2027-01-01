@@ -71,7 +71,9 @@ Fedora ThinkPad those are in `/var/log/secure` and
 
 ## 5. Install the detection rule
 Copy `detections/wazuh-ssh-bruteforce.xml` into the manager's local
-rules, validate, and restart the manager:
+rules **as `0279-ssh-bruteforce.xml`**, validate, and restart the manager. The name matters:
+rule files load by name, and under a later one the stock `40112` misses a login after this
+alert ([details](deploy-100002-load-order.md)). Keep only one copy installed.
 ```bash
 # Paths depend on the deployment; confirm in the Wazuh docs for 4.14.
 # Rule: 5 failed SSH logins / same IP / 5 minutes -> level 10, T1110
