@@ -92,6 +92,11 @@ def before_fix_cases():
     ]
 
 
+def sshd_session(lines):
+    """The same lines as newer OpenSSH names the process."""
+    return [line.replace(" sshd[", " sshd-session[") for line in lines]
+
+
 def server_cases():
     """(name, input lines, expected (rule id, level) per line), with the fix."""
     ip = "203.0.113.45"
@@ -109,6 +114,9 @@ def server_cases():
         ("M1", runbook_lines("M1"), expect(*["5760"] * 4, "100002", "40112")),
         ("S1", runbook_lines("S1"), expect(*["5710"] * 7, "5712", "40112")),
         ("M5", runbook_lines("M5"), expect(*["5760"] * 4, "100002", *["5760"] * 3, "40112")),
+        # The stock decoder takes sshd-session too. Not seen from a live host.
+        ("M1-sshd-session", sshd_session(runbook_lines("M1")),
+         expect(*["5760"] * 4, "100002", "40112")),
         # 100002 fires every five failures; stock 5763 still does not fire.
         ("F12-twelve-failures", twelve + [sshd(19, accepted(ip, 40019))],
          expect(*(["5760"] * 4 + ["100002"]) * 2, "5760", "5760", "40112")),

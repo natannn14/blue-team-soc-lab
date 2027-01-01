@@ -1,12 +1,28 @@
 # Incident Response Playbook — SSH Brute-Force Attempt (`T1110`)
 
-**Framework Reference:** NIST SP 800-61 Rev. 2 | **MITRE ATT&CK:** TA0006 (Credential Access) / T1110 (Brute Force)
+**Framework Reference:** NIST SP 800-61 (phases from Rev. 2, mapped to Rev. 3 below) | **MITRE ATT&CK:** TA0006 (Credential Access) / T1110 (Brute Force)
 
 **Severity:** Medium by default; High if a login succeeds, the source is a known malicious IP, or the target is a privileged account.
 
 Worked examples of this playbook, including cases that end in "no incident",
 are in [`triage-casebook.md`](triage-casebook.md). The offline replay
 (`make demo-scenarios`) runs the decision in section 2.5 on four sample logs.
+
+## NIST mapping
+
+The section names below come from the life cycle of SP 800-61 Rev. 2, which was
+superseded in April 2025 by
+[SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final). Rev. 3 is a
+CSF 2.0 Community Profile, and this playbook was not written against that
+profile. The table applies the phase-to-Function mapping of Rev. 3, section 2.1,
+Table 1:
+
+| Playbook section (Rev. 2 phase) | CSF 2.0 Functions in Rev. 3 |
+| :--- | :--- |
+| 1. Preparation | Govern, Identify (all Categories), Protect |
+| 2. Detection & Analysis | Detect, Identify (Improvement Category) |
+| 3. Containment and 4. Eradication & Recovery | Respond, Recover, Identify (Improvement Category) |
+| 5. Lessons Learned (Rev. 2: Post-Incident Activity) | Identify (Improvement Category) |
 
 ## 1. Preparation
 - Ensure `auditd` and Wazuh agent are active on Linux endpoints, forwarding `/var/log/auth.log` events to the SIEM.

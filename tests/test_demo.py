@@ -55,6 +55,40 @@ class DemoReplayTest(unittest.TestCase):
         self.assertEqual(successes, [("203.0.113.10", "deploy")])
 
 
+    def test_sshd_session_failures_fire_one_alert(self):
+        # Newer OpenSSH logs the session process as sshd-session[pid].
+        lines = [
+            failure(s).replace("sshd[", "sshd-session[") for s in (45, 47, 49, 52, 55, 58)
+        ]
+        failures, _ = demo.parse_events(lines)
+        self.assertIsNotNone(demo.first_alert(sorted(failures["203.0.113.10"])))
+
+    def test_sshd_session_accepted_login_is_a_compromise(self):
+        lines = [failure(s) for s in (45, 47, 49, 52, 55)]
+        lines.append(
+            "Dec  1 03:12:59 ubuntu sshd[1234]: Accepted password for deploy "
+            "from 203.0.113.10 port 52342 ssh2"
+        )
+        lines = [line.replace("sshd[", "sshd-session[") for line in lines]
+        failures, successes = demo.parse_events(lines)
+        self.assertEqual(successes, [("203.0.113.10", "deploy")])
+        accepted = demo.parse_accepted(lines)
+        events = sorted(failures["203.0.113.10"])
+        self.assertEqual(
+            demo.classify(events, accepted, (), "203.0.113.10")[0], demo.COMPROMISE
+        )
+
+    def test_lookalike_program_names_are_ignored(self):
+        accepted = (
+            "Dec  1 03:12:59 ubuntu sshd[1]: Accepted password for deploy "
+            "from 203.0.113.10 port 52342 ssh2"
+        )
+        for name in ("notsshd[", "sshd-foo[", "sshd-sessions[", "xsshd-session["):
+            with self.subTest(name):
+                lines = [line.replace("sshd[", name) for line in (failure(45), accepted)]
+                self.assertEqual(demo.parse_events(lines), ({}, []))
+
+
 EVIDENCE = Path(__file__).resolve().parent.parent / "evidence"
 
 

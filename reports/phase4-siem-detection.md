@@ -11,7 +11,7 @@
 | 00:32:37 | Single manual test attempt (1st failed login, `labuser`), before the simulation |
 | 00:36:16 | Simulation started (script attempt 1 of 6) |
 | 00:36:32 | 5th failed login counted (script attempt 4, plus the manual test), threshold crossed |
-| 00:36:32 | Wazuh alert `100002` (level 10) generated. The dashboard shows 00:36:31.9; the PC and the ThinkPad clocks differ by under 1 s, so the alert latency is under 1 s |
+| 00:36:32 | Wazuh alert `100002` (level 10) generated. The dashboard shows 00:36:31.9; the two times come from different clocks (PC and ThinkPad) that could differ by up to 1 s, so the alert latency is about 1 s |
 | 00:36:41 | Last failed login (script attempt 6) |
 | ~00:38 | Triage: reviewed the alert. Failures came from one IP at a regular interval of about 4-5 s, which points to automation. No successful login found (no `Accepted` in the sshd journal, no rule `5715` alert) |
 | ~00:38 | Containment decision: block the source IP first, then limit login attempts and close SSH when it is not in use (details below) |
@@ -41,8 +41,7 @@ blocked automatically, and block only sources that cross the
 threshold.
 
 ## Conclusion
-The alert was generated almost instantly (under 1 s after the 5th
-failed login). The first simulation run produced nothing because the
+The alert was generated about 1 second after the 5th failed login. The first simulation run produced nothing because the
 script was not executable, so it never attempted a login. This was
 fixed, and the test then ran. Two more problems were found and fixed
 during the test: the rule depended on rule `5716`, but a "Failed

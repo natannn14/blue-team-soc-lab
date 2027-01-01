@@ -154,6 +154,9 @@ asserts the final rule and level of every line with `wazuh-logtest`. It fails on
 or error while loading, and it also breaks the rules on purpose to show that the check
 notices, among them the old file name and a leftover second copy. It needs docker or podman.
 
+One case repeats `M1` with the program name `sshd-session`: the stock decoder and the rules
+give the same result. That is a renamed test line, not a log from a newer OpenSSH host.
+
 Two setups are asserted: **before the fix** (`ssh-bruteforce.xml`, which must reproduce what
 the server showed) and **with the fix** (`0279-ssh-bruteforce.xml`). `soclab-live.xml` keeps
 its name. That the server's content equals the repo's is assumed: the full files were not
