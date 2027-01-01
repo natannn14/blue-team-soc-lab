@@ -67,4 +67,5 @@ version was written as `100005` and not deployed. With `wazuh-logtest` on the di
 install on `srv-npc`, not on the Docker stack of this report, `40112` fired after the
 stock `5712` but not on a success after `100002`
 (`evidence/phase6-wazuh-logtest-40112.txt`). A success after only `100002` therefore
-raises no compromise alert. See `detections/README.md`.
+raises no compromise alert. In a later run, eight failures for an existing user did
+not fire the stock `5763` with `100002` installed. See `detections/README.md`.

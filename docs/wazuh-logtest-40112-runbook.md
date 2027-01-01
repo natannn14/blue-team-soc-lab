@@ -1,10 +1,10 @@
 # Runbook: does stock rule `40112` fire after custom rule `100002`?
 
-**Status: `M1` and `S1` run on 2026-12-31**, on the direct install on `srv-npc`, manager
-active. Both matched the prediction ([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)).
+**Status: `M1`, `S1` and `M5` run on 2026-12-31**, on the direct install on `srv-npc`, manager
+active. All three matched the prediction ([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)).
 P1, P3 (which rules exist) and the override half of P5 were reported afterwards. P2, P4, the
 full file of `100002`, the IP list and `S2` to `S5` were not. `M2` to `M4` do not apply,
-because `M1` did not fire `40112`. `M5` has **not** been run.
+because `M1` did not fire `40112`. The control for `M5`, case `M6`, is **pending**.
 
 **Question:** five failed SSH logins fire `100002`; then a login from the same IP succeeds.
 Does the stock rule `40112` fire on that success?
@@ -338,46 +338,54 @@ show M4
 Expected for M2 to M4, if `40112` really follows `100002`: the success line is `5715`.
 Results: not applicable, M1 did not fire `40112`.
 
-## Case M5: does `100002` silence `5763`?
+## Case M5: does `100002` keep `5763` from firing?
 
-**Not run.** Run Step 0 and Step 2 first, in the same shell. Eight failed passwords for
-existing-user style names, then a success, same address. It is enough for the stock `5763`
-(8 failures in 120 s) if `100002` does not get in the way.
+**Run on 2026-12-31** on `srv-npc`. Run Step 0 and Step 2 first, in the same shell. Eight
+failed passwords for one existing-style user, then a success, same address, within the
+120 s of the stock `5763` (8 failures). This filter also shows `5763`.
 
 ```bash
 # case M5: failed=8 kind=password ip=203.0.113.45 success=203.0.113.45 wait=0
 lt -v > "$OUT/M5.txt" <<'EOF'
-Dec  1 03:12:45 ubuntu sshd[1234]: Failed password for root from 203.0.113.45 port 52341 ssh2
-Dec  1 03:12:47 ubuntu sshd[1234]: Failed password for admin from 203.0.113.45 port 52342 ssh2
-Dec  1 03:12:49 ubuntu sshd[1234]: Failed password for ubuntu from 203.0.113.45 port 52343 ssh2
-Dec  1 03:12:52 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52344 ssh2
-Dec  1 03:12:55 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52345 ssh2
-Dec  1 03:12:57 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52346 ssh2
-Dec  1 03:12:59 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52347 ssh2
-Dec  1 03:13:01 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 52348 ssh2
-Dec  1 03:13:04 ubuntu sshd[1234]: Accepted password for deploy from 203.0.113.45 port 52349 ssh2
+Dec  1 03:30:01 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51001 ssh2
+Dec  1 03:30:02 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51002 ssh2
+Dec  1 03:30:03 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51003 ssh2
+Dec  1 03:30:04 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51004 ssh2
+Dec  1 03:30:05 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51005 ssh2
+Dec  1 03:30:06 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51006 ssh2
+Dec  1 03:30:07 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51007 ssh2
+Dec  1 03:30:08 ubuntu sshd[1234]: Failed password for deploy from 203.0.113.45 port 51008 ssh2
+Dec  1 03:30:09 ubuntu sshd[1234]: Accepted password for deploy from 203.0.113.45 port 51009 ssh2
 EOF
-show M5
+grep -nE "full event:|^[[:space:]]id: |WARNING|Trying rule: (5763|40112) |Rule (5763|40112) matched" "$OUT/M5.txt"
 ```
 
-| Line | Predicted by reading the source | Result |
+| Line | Predicted by reading the source | Result (2026-12-31) |
 | :--- | :--- | :--- |
-| 1 to 4 | `5760` | not run |
-| 5 | `100002` | not run |
-| 6 to 8 | `5760`; line 8 is **not** `5763` | not run |
-| 9 | `5715`, with `Trying rule: 40112` and no match | not run |
+| 1 to 4 | `5760` | `5760`, `5763` tried, no match |
+| 5 | `100002` | `100002`, `5763` tried, no match |
+| 6 to 8 | `5760`; line 8 is **not** `5763` | `5760`, `5763` tried, no match, also on line 8 |
+| 9 | `5715`, with `Trying rule: 40112` and no match | `5715`, `40112` tried, no match |
 
-| Observed | What it shows |
+**Observed:** with `100002` installed, eight failures for an existing user did not fire
+`5763`, and the success that followed raised no compromise alert. No `WARNING` line.
+
+**Not proven:** that `100002` is the cause. There was no run without it. The stock
+definition of `5763` asks for 8 failures in 120 s, so it should fire on line 8; the source
+reading says `100002` is why it did not. More than eight failures and active response were
+not tested. A logtest session handles one line at a time, while a running manager matches
+rules on several threads, so a fast real burst could behave differently.
+
+## Case M6: control without `100002` (pending)
+
+**Not run.** Feed the nine `M5` lines to a manager of the same version that does **not**
+have `100002`: a throwaway one or a CI job. **Never remove the rule from the server in use.**
+
+| Observed on lines 8 and 9 | What it shows |
 | :--- | :--- |
-| Line 5 is not `100002` | The setup differs from the assumptions. Nothing can be concluded |
-| Line 8 `5760`, line 9 `5715` | As predicted: with `100002` loaded, eight failures and a success raised no compromise alert. It does not by itself prove `100002` is the cause: check with P4 and P5 that `5763` exists and is not overridden |
-| Line 8 `5763`, line 9 `40112` | The prediction is wrong: `100002` did not silence `5763`, and a success after eight failures is detected |
-| Line 8 `5763`, line 9 `5715` | `5763` is not silenced, but `40112` did not follow it: the load-order reading needs another look |
-| Line 8 `5760`, line 9 `40112` | Something else supplied the earlier alert. No conclusion; read the full output |
-
-Proving the cause would need a run with `100002` unloaded, which is a rule change and is
-outside this runbook. A logtest session also handles one line at a time, while a running
-manager matches rules on several threads, so a fast real burst could behave differently.
+| `5763`, then `40112` | `100002` is what kept `5763` from firing in `M5` |
+| `5760`, then `5715` | `100002` is not the cause; the reading of `5763` is wrong or the setups differ |
+| `5763`, then `5715` | `100002` kept `5763` from firing, but `40112` does not follow `5763`: look again at load order |
 
 ## Decision table
 
@@ -441,7 +449,7 @@ All links are to the `v4.14.11` tag. These are readings of the code, not observe
   and `100002` asks only for the same address. PAM rule `5503` needs a PAM line, and none is
   used. [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml#L479)
   needs 8.
-- **`5763` after `100002` (the `M5` prediction).** A `frequency` of N is stored as N-2, the
+- **`5763` after `100002` (the explanation of `M5`, to be confirmed by `M6`).** A `frequency` of N is stored as N-2, the
   number of earlier events needed besides the current one and one more
   ([rules.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/rules.c#L2317-L2325)):
   `100002` fires on the fifth alert, `5763` on the eighth. Both search the list of `5760`
@@ -468,6 +476,6 @@ All links are to the `v4.14.11` tag. These are readings of the code, not observe
   ([logtest.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/logtest.c#L302-L391))
   only keeps the event in the session's memory. `Alert to be generated` is a message.
 
-**Unknown:** whether the installed package (`v4.14.11`, `rc2`) was built from exactly this
+**Unknown:** what `M6` shows, whether the installed package (`v4.14.11`, `rc2`) was built from exactly this
 source, what a running manager does with real agent events, and whether
 Wazuh intends the load-order behavior. No documentation or issue about it was found.

@@ -18,7 +18,7 @@ version this lab runs, not from a side-by-side test.
 
 | Custom rule | Closest stock rule | Custom: threshold, window, level | Stock: threshold, window, level | What the custom rule changes |
 | :--- | :--- | :--- | :--- | :--- |
-| `100002` | [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | 5 failures, 300 s, level 10 | 8 failures, 120 s, level 10 | Lower threshold and longer window, so it sees slower guessing. More false positives. Same idea. Predicted side effect, not tested: `5763` stops firing ([open question](#open-question-does-100002-silence-5763)) |
+| `100002` | [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | 5 failures, 300 s, level 10 | 8 failures, 120 s, level 10 | Lower threshold and longer window, so it sees slower guessing. More false positives. **Cost, seen in `wazuh-logtest`:** with it installed, 8 failures for an existing user did not fire `5763`, and the login that followed raised no compromise alert ([details](#what-100002-costs)). Not fixed |
 | `100003` | [`5710`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | single event, level 5 | single event, level 5 | Only picks out the `lab-` users of the live demo. No detection value outside it |
 | `100004` | [`5712`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml) | 5 failures, 300 s, level 10 | 8 failures, 120 s, level 10 | Same as `5712` for the demo's `lab-` users, with the threshold of `100002` |
 | `100005` | [`40112`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0280-attack_rules.xml) | success up to 600 s after `100002`, level 13 | success up to 240 s after an `authentication_failures` alert from a rule loaded before it, level 12 | Longer window, one level higher. Meant to follow `100002`, which `40112` did not in the `wazuh-logtest` run. Never tested; whether it can link to `100002` depends on file names, see below |
@@ -26,7 +26,7 @@ version this lab runs, not from a side-by-side test.
 **Decision (2026-12-31): the gap is recorded and nothing new is deployed.** On the
 manager tested (direct install on `srv-npc`), the stock rule `40112` works, but it did
 not fire on a success after `100002`. **A success after only `100002` raises no
-compromise alert.**
+compromise alert.** For an existing user that held even after eight failures (`M5`).
 
 Observed with `wazuh-logtest`
 ([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)):
@@ -34,6 +34,8 @@ Observed with `wazuh-logtest`
 - `M1`: five failed passwords ended as `5760` four times and then `100002`. The success
   from the same address ended as `5715`: `40112` was tried and did not match.
 - `S1`: eight failures for unknown users ended as `5712`, and the success fired `40112`.
+- `M5`: eight failures for one existing user. The fifth ended as `100002`, the eighth as
+  `5760` with `5763` tried and not matched, and the success as `5715`.
 
 Explained by the source, not by the run: Wazuh `v4.14.11` loads rule files by name, and
 `40112` only remembers alerts of rules loaded before it, so `100002` comes too late. The
@@ -59,20 +61,27 @@ sort after it, so that reason does not hold there. Neither case has been run.
 the failures, before the threshold, does not get it. Only the offline replay
 (`scripts/demo.py`) reports that case, and it is not a live detection.
 
-## Open question: does `100002` silence `5763`?
+## What `100002` costs
 
-**Prediction from the source, not tested.** It is not a fact about the manager.
+This is a cost of a rule written in this repo, and it is **not fixed**.
 
-When `100002` fires on the fifth failure, it marks the most recent earlier `5760` alert
-with level 10, and the fifth failure itself is stored as `100002`, not as `5760`. The
-stock `5763` (8 failures in 120 s, level 10) counts `5760` alerts and stops searching at
-one already marked with its level or higher. It would never collect enough, so for
-existing users `5763` would not fire, and neither would the `40112` that follows it. If
-so, the custom rule removed a stock detection: brute force, then success, on a real
-account. Unknown users go through `5710`/`5712`, which `100002` does not count.
+**Observed** (`M5`, `wazuh-logtest`): with `100002` installed, eight failed passwords for
+an existing user from one address did not fire the stock `5763`, and the login that
+followed raised no compromise alert. The brute force itself was still alerted, by
+`100002` on the fifth failure.
 
-Case `M5` of the [runbook](../docs/wazuh-logtest-40112-runbook.md#case-m5-does-100002-silence-5763)
-tests it. **Not run.**
+**Explained by the source, not proven:** `100002` is the cause. When it fires, it marks
+the most recent earlier `5760` alert with level 10, and the fifth failure is stored as
+`100002`, not as `5760`. `5763` (8 failures in 120 s, level 10) stops counting at an alert
+already marked with its level or higher, so it never collects enough, and the `40112` that
+would follow it never gets an alert to use. Unknown users go through `5710`/`5712`, which
+`100002` does not count.
+
+**Pending control** (case `M6` of the
+[runbook](../docs/wazuh-logtest-40112-runbook.md#case-m6-control-without-100002-pending)):
+the same lines on a manager without `100002`, on a throwaway manager or in CI, never by
+removing the rule from the server in use. Not tested either: more than eight failures,
+and active response. Changing the rule is a separate decision.
 
 ## SSH Brute-Force
 
@@ -119,7 +128,7 @@ must keep returning *possible compromise* for `scenario-compromise-auth.log`.
 
 ## Checking the comparison on a Wazuh manager
 
-Cases `M1` and `S1` were run on 2026-12-31; the result is the decision above. The exact
+Cases `M1`, `S1` and `M5` were run on 2026-12-31; the result is the decision above. The exact
 commands, controls and decision table are in the
 [`wazuh-logtest` runbook](../docs/wazuh-logtest-40112-runbook.md). It uses only read-only
-commands and `wazuh-logtest`. Still open: `M5`, and the preconditions and `S2` to `S5`.
+commands and `wazuh-logtest`. Still open: the control `M6`, and the unreported preconditions and `S2` to `S5`.

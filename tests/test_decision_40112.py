@@ -39,7 +39,7 @@ def old_claims(text):
 
 
 def parse_evidence(text):
-    """{case: [(event, final rule id, 40112 tried, 40112 matched)]} from the show output."""
+    """{case: [(event, final rule id, tried rules, matched rules)]} from the filtered output."""
     cases, case, event, last_number = {}, None, None, 0
     for line in text.splitlines():
         marker = re.fullmatch(r"=== (\w+) ===", line)
@@ -55,11 +55,11 @@ def parse_evidence(text):
             raise ValueError(f"{case}: grep line numbers out of order at {number}")
         last_number = number
         if body.startswith("full event: "):
-            event = [body[len("full event: "):].strip("'"), None, False, False]
-        elif body.startswith("Trying rule: 40112 "):
-            event[2] = True
-        elif body == "*Rule 40112 matched":
-            event[3] = True
+            event = [body[len("full event: "):].strip("'"), None, set(), set()]
+        elif body.startswith("Trying rule: "):
+            event[2].add(body.split()[2])
+        elif re.fullmatch(r"\*Rule \d+ matched", body):
+            event[3].add(body.split()[1])
         elif body.startswith("id: "):
             event[1] = body[len("id: "):].strip("'")
             cases[case].append(tuple(event))
@@ -76,6 +76,7 @@ def evidence_errors(evidence, runbook):
     expected = {
         "M1": ["5760"] * 4 + ["100002", "5715"],
         "S1": ["5710"] * 7 + ["5712", "40112"],
+        "M5": ["5760"] * 4 + ["100002"] + ["5760"] * 3 + ["5715"],
     }
     errors = []
     if sorted(cases) != sorted(expected):
@@ -86,13 +87,22 @@ def evidence_errors(evidence, runbook):
             errors.append(f"{case}: events differ from the runbook")
         if [row[1] for row in rows] != ids:
             errors.append(f"{case}: final rules are {[row[1] for row in rows]}")
-        if not rows or not rows[-1][2]:
+        if not rows or "40112" not in rows[-1][2]:
             errors.append(f"{case}: 40112 was not tried on the success")
-        matched = [i for i, row in enumerate(rows) if row[3]]
+        matched = [i for i, row in enumerate(rows) if "40112" in row[3]]
         if matched != ([len(ids) - 1] if case == "S1" else []):
             errors.append(f"{case}: 40112 matched on rows {matched}")
-    if "Rule 40112 matched" in evidence.split("=== S1 ===")[0]:
-        errors.append("M1: a 40112 match line is present")
+        if case == "M5":
+            if any("5763" not in row[2] for row in rows[:-1]):
+                errors.append("M5: 5763 was not tried on every failure")
+            if any("5763" in row[3] for row in rows):
+                errors.append("M5: 5763 matched")
+    # Also catch a match line placed where the parser would not tie it to an event.
+    sections = dict(zip(*[iter(re.split(r"^=== (\w+) ===$", evidence, flags=re.M)[1:])] * 2))
+    for case, rules in (("M1", ["40112"]), ("M5", ["5763", "40112"])):
+        for rule in rules:
+            if re.search(rf"^\d+: \*Rule {rule} matched", sections[case], re.M):
+                errors.append(f"{case}: a {rule} match line is present")
     return errors
 
 
@@ -107,6 +117,8 @@ class EvidenceSupportsDecisionTest(unittest.TestCase):
     def test_changed_evidence_is_rejected(self):
         m1, s1 = self.evidence.split("=== S1 ===")
         join = lambda first, second: first + "=== S1 ===" + second
+        head, m5 = self.evidence.split("=== M5 ===")
+        with_m5 = lambda changed: head + "=== M5 ===" + changed
         mutations = {
             "M1 success fires 40112": join(m1.replace("id: '5715'", "id: '40112'"), s1),
             "M1 match line": join(m1.replace("733: id", "732: *Rule 40112 matched\n733: id"), s1),
@@ -118,6 +130,14 @@ class EvidenceSupportsDecisionTest(unittest.TestCase):
             "S1 success does not fire": join(m1, s1.replace("id: '40112'", "id: '5715'")),
             "S1 no match line": join(m1, s1.replace("1037: *Rule 40112 matched\n", "")),
             "S1 missing": m1,
+            "M5 eighth is 5763": with_m5(m5.replace("967: id: '5760'", "967: id: '5763'")),
+            "M5 success fires 40112": with_m5(m5.replace("id: '5715'", "id: '40112'")),
+            "M5 fifth is not 100002": with_m5(m5.replace("id: '100002'", "id: '5760'")),
+            "M5 one failure less": with_m5(re.sub(r"863: .*\n961: .*\n967: .*\n", "", m5)),
+            "M5 5763 match line": with_m5(m5.replace("967: id", "965: *Rule 5763 matched\n967: id")),
+            "M5 40112 match line": with_m5(m5.replace("1102: id", "1101: *Rule 40112 matched\n1102: id")),
+            "M5 5763 not tried on the eighth": with_m5(re.sub(r"961: .*\n", "", m5)),
+            "M5 missing": head,
         }
         for name, text in mutations.items():
             with self.subTest(name):
@@ -154,6 +174,11 @@ class OldClaimStaysOutTest(unittest.TestCase):
         flat = " ".join(text.replace("*", "").split())
         self.assertIn("A success after only `100002` raises no compromise alert", flat)
         self.assertNotIn("Decision: on hold", flat)
+
+    def test_docs_no_longer_call_m5_untested(self):
+        stale = re.compile(r"M5`?[^.|]{0,60}\bnot (?:been )?(?:run|tested)|Predicted side effect", re.I)
+        found = [doc.name for doc in DOCS if stale.search(" ".join(doc.read_text(encoding="utf-8").split()))]
+        self.assertEqual(found, [])
 
     def test_claim_check_catches_rewordings_and_allows_negations(self):
         for text in (
