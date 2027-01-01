@@ -46,6 +46,13 @@ def run_demo(text, **kwargs):
 
 
 class FormatTest(unittest.TestCase):
+    def test_impossible_dates_and_offsets_are_not_evaluated(self):
+        for stamp in ("2026-12-01T03:12:40+99:99", "2026-12-01T03:12:40-03:60", "2026-13-01T03:12:40Z",
+                      "0001-01-01T00:00:00+14:00", "9999-12-31T23:00:00-14:00"):
+            with self.subTest(stamp):
+                log = demo.scan([f"{stamp} host sshd[12]: {fail()}"] * 5)
+                self.assertEqual((log.understood, len(log.unread)), (0, 5))
+
     def test_iso_timestamps_are_read(self):
         lines = [iso(f"03:12:4{i}.123456-03:00", fail()) for i in range(5)]
         lines.append(iso("03:12:59.000001-03:00", ok(), "sshd-session"))

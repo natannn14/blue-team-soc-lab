@@ -1,12 +1,16 @@
 """Tests for the plain-language report and the static page (scripts/report.py)."""
 
+import base64
 import contextlib
+import hashlib
 import io
 import os
 import re
 import sys
 import tempfile
 import unittest
+from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -16,6 +20,45 @@ import report  # noqa: E402
 
 EVIDENCE = ROOT / "evidence"
 IP = "203.0.113.10"
+FONT_FILES = {f"fonts/{file}.woff2" for _, _, file in report.FONTS}
+
+
+class Visible(HTMLParser):
+    """Text a visitor sees with every <details> closed (summaries included)."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.stack, self.text = [], []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ("meta", "br"):
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        while self.stack and self.stack.pop() != tag:
+            pass
+
+    def handle_data(self, data):
+        if {"head", "style"} & set(self.stack):
+            return
+        if "details" in self.stack and "summary" not in self.stack:
+            return
+        self.text.append(data)
+
+    @property
+    def words(self):
+        return [w for w in " ".join(self.text).split() if any(c.isalnum() for c in w)]
+
+
+def contrast(one, other):
+    def luminance(colour):
+        channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels]
+        return .2126 * r + .7152 * g + .0722 * b
+
+    high, low = sorted((luminance(one), luminance(other)), reverse=True)
+    return (high + .05) / (low + .05)
 
 
 def line(second, message):
@@ -119,22 +162,43 @@ class HostileInputTest(unittest.TestCase):
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn("\x1b", html + stdout)
 
+    def test_hostile_username_inside_the_timeline(self):
+        user = '<img/src=x>"\x1b' + "a" * 200  # sshd's Accepted line allows no spaces
+        lines = [line(i, fail()) for i in range(5)] + [line(30, ok(user))]
+        result = report.analyze(lines)
+        timeline = report.timeline_html(result.log, result.sources[0])
+        self.assertIn("login aceito: <span class=\"id\">&lt;img/src=x&gt;&quot;?aaa", timeline)
+        self.assertNotIn("<img", timeline)
+        self.assertNotIn("\x1b", timeline)
+        self.assertNotIn("a" * 65, report.report_page(result, "x.log"))
+
     def test_page_has_a_strict_policy_and_loads_nothing(self):
         html = report.site()
         self.assertIn("default-src 'none'", html)
         self.assertNotIn("unsafe-inline", html)
         self.assertNotRegex(html, r"<(script|link|img|iframe|form|input|textarea)\b")
         self.assertNotIn("@import", html)
+        self.assertEqual(html.count("url("), len(FONT_FILES))
+        self.assertEqual(set(re.findall(r"url\(([^)]*)\)", html)), FONT_FILES)
+        self.assertIn("font-src 'self';", html)
+        for name in FONT_FILES:
+            self.assertEqual((ROOT / "docs" / name).read_bytes()[:4], b"wOF2")
+
+    def test_report_is_self_contained(self):
+        html = report.report_page(report.analyze(report.read_log(report.SAMPLE)), "x.log")
         self.assertNotIn("url(", html)
+        self.assertNotIn("@import", html)
+        self.assertNotIn("@font-face", html)
+        self.assertNotIn("font-src", html)
+        self.assertNotRegex(html, r"<(script|link|img|iframe|form|input|textarea|object|embed|svg)\b")
+        self.assertNotIn(" src=", html)
+        self.assertEqual(re.findall(r'href="([^"]*)"', html), [report.REPO_URL])
 
     def test_style_hash_matches_the_style(self):
-        import base64
-        import hashlib
-
-        html = report.page("x", "")
-        style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
-        digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
-        self.assertIn(f"style-src 'sha256-{digest}'", html)
+        for html in (report.page("x", ""), report.site()):
+            style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+            digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+            self.assertIn(f"style-src 'sha256-{digest}'", html)
 
 
 class CommandTest(unittest.TestCase):
@@ -209,10 +273,101 @@ class SiteTest(unittest.TestCase):
 
     def test_page_shows_the_four_examples(self):
         html = report.site()
-        self.assertEqual(html.count("<details"), 4)
+        self.assertEqual(html.count("<details"), 6)
         for name, _, _ in report.EXAMPLES:
             self.assertTrue((EVIDENCE / name).exists())
             self.assertIn(name, html)
+
+    def test_every_limit_is_on_the_page_exactly_once(self):
+        html = report.site()
+        for limit in report.LIMITS:
+            self.assertEqual(html.count(escape(limit)), 1, limit)
+        self.assertIn("ajuda de IA", " ".join(Visible(html).text))
+        self.assertIn("Exemplo inventado", Visible(html).text)
+
+    def test_page_is_short_and_has_one_primary_button(self):
+        html = report.site()
+        self.assertLessEqual(len(Visible(html).words), 300)
+        self.assertEqual(html.count('class="button"'), 1)
+        self.assertNotIn("<button", html)
+        self.assertIn('<meta name="description" content="', html)
+
+    def test_every_details_label_is_unique(self):
+        labels = re.findall(r"<summary>(.*?)</summary>", report.site())
+        self.assertEqual(len(labels), 6)
+        self.assertEqual(len(set(labels)), len(labels), labels)
+
+    def test_page_is_light(self):
+        fonts = sum((ROOT / "docs" / name).stat().st_size for name in FONT_FILES)
+        self.assertLess(fonts, 36 * 1024)
+        self.assertEqual({f"fonts/{p.name}" for p in (ROOT / "docs" / "fonts").glob("*.woff2")}, FONT_FILES)
+        self.assertLess(fonts + len(report.site().encode("utf-8")), 60 * 1024)
+
+    def test_times_on_the_page_come_from_the_logs(self):
+        logged = set()
+        for file_name, _, _ in report.EXAMPLES:
+            log = report.analyze(report.read_log(EVIDENCE / file_name)).log
+            logged |= {f"{t:%H:%M:%S}" for events in log.failures.values() for t, _ in events}
+            logged |= {f"{t:%H:%M:%S}" for t, _, _ in log.accepted}
+        times = re.findall(r'<time datetime="([^"]*)">([^<]*)</time>', report.site())
+        self.assertTrue(times)
+        for machine, shown in times:
+            self.assertEqual(machine, shown)
+            self.assertIn(shown, logged)
+
+    def test_main_timeline_and_short_sentences(self):
+        html = report.site()
+        for text in (
+            "Um login foi aceito 6 segundos após a última senha errada. O log não prova quem entrou.",
+            "quinta: limite atingido (5 senhas erradas em 5 minutos)",
+            "sexta e última",
+            "6 senhas erradas de um só endereço. O log não mostra login aceito dele.",
+            "3 senhas erradas, abaixo do limite, e depois um login. Provável erro de digitação.",
+            "6 senhas erradas de um endereço marcado como conhecido. Passou do limite: confirme com o responsável.",
+        ):
+            self.assertIn(text, html)
+
+    def test_short_attempt_sentence_is_not_used_when_there_is_a_login(self):
+        early = f"Dec  1 01:00:00 host sshd[1]: {ok()}"
+        result = report.analyze([early] + [line(i, fail()) for i in range(6)])
+        self.assertEqual(report.case_sentence(result), result.headline)
+
+    def test_timeline_keeps_only_key_events(self):
+        slow = [f"Dec  1 01:{i:02d}:00 host sshd[1]: {fail()}" for i in (0, 10)]
+        attack = [line(i % 60, fail()) for i in range(40)]
+        result = report.analyze(slow + attack)
+        timeline = report.timeline_html(result.log, result.sources[0])
+        self.assertEqual(timeline.count("<li"), 3)
+        self.assertIn("sétima: limite atingido", timeline)
+        self.assertIn("42ª senha errada e última", timeline)
+
+    def test_code_font_only_on_times_commands_addresses_and_users(self):
+        page = report.site()
+        samples = [report.report_page(report.analyze(report.read_log(EVIDENCE / name), known), name)
+                   for name, known, _ in report.EXAMPLES]
+        for html in [page, *samples]:
+            css = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+            users = [sel.strip() for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+                     if "font-family: var(--mono)" in body or "monospace;" in body and "--mono:" not in body]
+            self.assertEqual(users, ["time, code, .id"])
+            self.assertNotRegex(html, r"<(kbd|samp|tt)\b")
+            for command in re.findall(r"<code>(.*?)</code>", html):
+                self.assertRegex(command, r"^(git|cd|python3?|py|sudo)\b")
+            for value in re.findall(r'<span class="id">(.*?)</span>', html):
+                self.assertRegex(value, r"^([\d.]+|root|admin|guest|ubuntu|deploy|test|oracle|scanuser|postgres|user)$")
+
+    def test_colour_pairs_have_enough_contrast_in_both_themes(self):
+        themes = [dict(re.findall(r"--([\w-]+): (#[0-9A-F]{6})", block))
+                  for block in re.findall(r":root \{([^}]*)\}", report.BASE_CSS)]
+        self.assertEqual(len(themes), 2)
+        for theme in themes:
+            for text in ("text", "soft", "action", "bad", "try", "hover"):
+                for back in ("bg", "box"):
+                    self.assertGreaterEqual(contrast(theme[text], theme[back]), 4.5, (text, back))
+            for back in ("action", "hover", "active"):
+                self.assertGreaterEqual(contrast(theme["on-action"], theme[back]), 4.5, back)
+            for back in ("bg", "box"):
+                self.assertGreaterEqual(contrast(theme["border"], theme[back]), 3, back)
 
 
 if __name__ == "__main__":
