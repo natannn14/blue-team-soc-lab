@@ -61,7 +61,7 @@ succeeded.
 - *What was the hardest problem?* Pick a real one from the Phase 4 report:
   the rule depended on `5716` but a failed password is logged as `5760`.
 - *Which parts did you write, and which had help from tutorials,
-  documentation or AI?* Answer plainly: what I added since 2026-12-14 (code,
+  documentation or AI?* Answer plainly: what I added since 2026-12-13 (code,
   tests, most docs) was written with AI assistants under my direction; I ran the
   lab and the server tests, decided and merged (README, "How AI was used"). The
   `100002` root cause and the CI engine check were done with AI. Then show you

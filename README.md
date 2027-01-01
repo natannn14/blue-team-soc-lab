@@ -285,7 +285,7 @@ blue-team-soc-lab/
 
 ## How AI was used
 
-The code, tests and most of the documentation I have added here since 2026-12-14
+The code, tests and most of the documentation I have added here since 2026-12-13
 were written with AI assistants (Claude Code and others), under my direction.
 AI co-authors are marked in the commit trailers, though not on every commit. I
 installed and ran the Wazuh lab, ran the attack simulation and the server
