@@ -38,6 +38,22 @@ def run(*args):
 
 
 class VerdictTest(unittest.TestCase):
+    def test_many_refused_attempts_are_never_a_quiet_result(self):
+        # A key-only server logs no "Failed password" at all.
+        refused = [line(i, f"Invalid user u{i} from {IP} port 1") for i in range(20)]
+        login = line(40, "Accepted publickey for ana from 192.0.2.5 port 1 ssh2: ED25519 SHA256:x")
+        root = [line(i, f"Connection closed by authenticating user root {IP} port 1 [preauth]") for i in range(20)]
+        for lines in (refused + [login], root + [login], refused):
+            self.assertIn("20 linhas de tentativas recusadas", " ".join(report.analyze(lines).warnings))
+        self.assertEqual(report.analyze(refused[:2] + [login]).warnings, [])
+
+    def test_log_written_by_a_real_openssh_10(self):
+        # Debian 13 container, rsyslog, 6 wrong passwords then a login from localhost.
+        result = report.analyze(report.read_log(ROOT / "tests" / "fixtures" / "debian13-real-sshd.txt"))
+        self.assertEqual(result.kind, report.COMPROMISED)
+        self.assertEqual(len(result.sources[0].events), 6)
+        self.assertEqual(result.sources[0].login[2], "deploy")
+
     def test_the_four_results(self):
         cases = {
             report.COMPROMISED: [line(i, fail()) for i in range(5)] + [line(30, ok())],
@@ -50,7 +66,7 @@ class VerdictTest(unittest.TestCase):
                 self.assertEqual(report.analyze(lines).kind, expected)
 
     def test_below_threshold_says_what_is_not_covered(self):
-        html = report.render(report.analyze([line(1, fail())]))
+        html = report.report_page(report.analyze([line(1, fail())]), "x.log")
         self.assertIn("ataques lentos", html)
         self.assertIn("muitos endereços", html)
 
@@ -67,7 +83,7 @@ class VerdictTest(unittest.TestCase):
         forbidden = re.compile(r"(?<!/var/log/)\b(seguro|segura|safe|secure|sem ataques?|nenhum ataque|no attack)\b", re.I)
         pages = [report.site()]
         for lines in ([line(1, fail())], [line(1, ok())], ["nothing"]):
-            pages.append(report.page("x", report.render(report.analyze(lines))))
+            pages.append(report.report_page(report.analyze(lines), "x.log"))
         for html in pages:
             self.assertIsNone(forbidden.search(html))
 

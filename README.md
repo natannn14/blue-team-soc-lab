@@ -74,7 +74,7 @@ flowchart LR
 make report LOG=ssh.log   # same as scripts/report.py
 make demo                 # terminal replay: sample log -> T1110 alert + triage verdict
 make demo-scenarios       # same detection, four outcomes
-make test                 # 130 unit tests
+make test                 # 132 unit tests
 make wazuh-test           # the rules in a real Wazuh 4.14.11 engine (docker or podman)
 ```
 
@@ -85,7 +85,7 @@ The demo and tests also run in [GitHub Codespaces](https://codespaces.new/natann
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (130 unit tests) |
+| Python automation and testing | `tests/` (132 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` (simulated exercise), `scripts/triage_cves.py` over Trivy JSON |
 | Incident response (NIST SP 800-61: Rev. 2 phases, mapped to Rev. 3) | `playbooks/ir-ssh-bruteforce.md` |
 | Alert triage and escalation | Decision guide in the playbook, `playbooks/triage-casebook.md`, verdicts in `scripts/demo.py`, explained by `scripts/report.py` |
@@ -97,10 +97,10 @@ The demo and tests also run in [GitHub Codespaces](https://codespaces.new/natann
 
 ## Limitations
 
-- **The report counts only `Failed password` lines**: 5 from one IP in 5 minutes. Slow or distributed attacks stay below it, and `Invalid user`, public-key failures and other `sshd` lines are counted as seen, not evaluated.
+- **The report counts only `Failed password` lines**: 5 from one IP in 5 minutes. Slow or distributed attacks stay below it, and `Invalid user`, public-key failures and other `sshd` lines are counted as seen, not evaluated. On a key-only server that is most of an attack: the report warns about it but names no source.
 - **A login is linked to failures only from the same IP.** A stolen password used from elsewhere is not reported as a compromise.
 - **Log formats:** traditional syslog and ISO 8601 timestamps, including `message repeated N times`. Traditional syslog has no year or time zone, so they are inferred (New Year is detected by the month jump). `journalctl` JSON, non-English month names and Windows OpenSSH events are not read.
-- **Not tested on real server logs:** the parser is tested on invented lines. `sshd-session` was decoded by the CI engine for one case; no such line from a live host was tested. `sshd-auth` lines are counted, not evaluated.
+- **Not tested on a production server's log.** It was tested on invented lines and on logs written by real OpenSSH in throwaway Ubuntu 24.04 and Debian 13 containers (the Debian one, with `sshd-session`, is a [test fixture](tests/fixtures/debian13-real-sshd.txt)). Alpine's log format is not read: the result is *could not evaluate*. `sshd-auth` lines are counted, not evaluated.
 - **The CVE assessment is a simulated exercise.** Its two findings and their context are scenario assumptions; no scanner output is attached yet.
 - **The hardening audit is six checks**, not a full CIS benchmark.
 - **Phase 4** was validated with an attack from the same host that was the target, and the SIEM host had no fixed IP. In the live demo the attacker was a container on an isolated Docker network, not an internet source.

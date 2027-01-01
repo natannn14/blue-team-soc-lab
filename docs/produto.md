@@ -50,7 +50,9 @@ Mude o `THRESHOLD` em `scripts/demo.py` para 3 e depois para 10. Rode os quatro 
 
 ## Métrica de sucesso
 
-**Meta** (ainda não medida): pelo menos 4 de 5 testadores geram o relatório em menos de 5 minutos sem ajuda, e pelo menos 4 de 5 respondem certo se o invasor entrou no exemplo de invasão.
+**Meta** (ainda não medida): pelo menos 4 de 5 testadores geram o relatório em menos de 5 minutos sem ajuda, e pelo menos 4 de 5 respondem certo nos dois exemplos.
+
+**Resposta certa** (não mostrar ao testador antes): no `scenario-compromise-auth.log`, houve um login depois das falhas e pode ser invasão, mas o log não prova quem entrou; no `sample-auth.log`, houve tentativa e não aparece login desse endereço.
 
 ## Roteiro de teste (3 a 5 pessoas)
 
@@ -59,7 +61,7 @@ Mude o `THRESHOLD` em `scripts/demo.py` para 3 e depois para 10. Rode os quatro 
 ### Tarefas
 
 1. Seguindo o README, gere o relatório. Anote o tempo.
-2. Rode `python3 scripts/report.py evidence/scenario-compromise-auth.log` e diga, com suas palavras, se o invasor entrou.
+2. Abra o relatório de dois exemplos, `evidence/scenario-compromise-auth.log` e `evidence/sample-auth.log` (`python3 scripts/report.py ARQUIVO`). Diga, para cada um, se alguém entrou.
 3. Diga o que você faria em seguida.
 4. Encontre um limite da ferramenta.
 
@@ -73,7 +75,7 @@ Mude o `THRESHOLD` em `scripts/demo.py` para 3 e depois para 10. Rode os quatro 
 
 ### Resultados (anônimos)
 
-| Testador | Relatório em menos de 5 min sem ajuda | Acertou se o invasor entrou | Próximo passo citado | Limite encontrado | Observações |
+| Testador | Relatório em menos de 5 min sem ajuda | Acertou os dois exemplos | Próximo passo citado | Limite encontrado | Observações |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | T1 | | | | | |
 | T2 | | | | | |

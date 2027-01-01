@@ -17,6 +17,7 @@ import argparse
 import base64
 import hashlib
 import ipaddress
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -30,13 +31,17 @@ REPO_URL = "https://github.com/natannn14/blue-team-soc-lab"
 SAMPLE = ROOT / "evidence" / "scenario-compromise-auth.log"
 # (file in evidence/, known sources, title) shown on the public page.
 EXAMPLES = (
-    ("sample-auth.log", (), "Muitas senhas erradas seguidas"),
     ("scenario-compromise-auth.log", (), "Senhas erradas e depois um login"),
+    ("sample-auth.log", (), "Muitas senhas erradas seguidas"),
     ("scenario-typo-auth.log", (), "Usuário que errou a senha"),
     ("scenario-known-scanner-auth.log", ("198.51.100.20",), "Scanner conhecido da própria rede"),
 )
 MAX_SOURCES = 50
 MAX_NAMES = 20
+# sshd lines about a refused attempt that are not "Failed password". A key-only
+# server logs only these. One attempt writes several, so they are never summed
+# into the threshold, but many of them must not look like a quiet log.
+REFUSED = re.compile(r"Invalid user |(?:Connection (?:closed|reset) by|Disconnected from) (?:invalid|authenticating) user ")
 
 COMPROMISED, ATTEMPTED, BELOW, UNREADABLE = "compromise", "attempt", "below", "unreadable"
 LABELS = {
@@ -48,7 +53,7 @@ LABELS = {
 
 LIMITS = (
     "Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.",
-    "Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. "
+    f"Conta só senhas erradas (“Failed password”): {demo.THRESHOLD} do mesmo endereço em 5 minutos. "
     "Não vê ataques lentos nem ataques divididos entre muitos endereços.",
     "Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.",
     "Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.",
@@ -191,7 +196,7 @@ def analyze(lines, known=()):
                     "confirme com o responsável.")
     else:
         kind = BELOW
-        headline = "Nas linhas entendidas, nenhum endereço chegou a 5 senhas erradas em 5 minutos."
+        headline = f"Nas linhas entendidas, nenhum endereço chegou a {demo.THRESHOLD} senhas erradas em 5 minutos."
     if review and kind in (ATTEMPTED, BELOW):
         headline += (f" Atenção: houve login depois de falhas, abaixo do limite, em "
                      f"{plural(len(review), 'endereço', 'endereços')}; confira.")
@@ -202,6 +207,12 @@ def analyze(lines, known=()):
         result.warnings.append(
             f"{plural(unread_logins, 'linha', 'linhas')} de login aceito (“Accepted”) não foram entendidas. "
             "Confira-as à mão antes de confiar neste resultado."
+        )
+    refused = sum(bool(REFUSED.match(m)) for m in log.unread)
+    if refused >= demo.THRESHOLD and kind in (BELOW, UNREADABLE):
+        result.warnings.append(
+            f"Há {refused} linhas de tentativas recusadas (como “Invalid user”) que não entram na conta de senhas erradas. "
+            "Isso pode ser um ataque, comum em servidor que só aceita chave. Não trate este resultado como tranquilo."
         )
     return result
 
@@ -226,12 +237,17 @@ def _source_html(log, source):
             f"<p>{escape(source.reason)}</p><dl>{facts}</dl></section>")
 
 
-def render(result):
-    """The body of one report, as an HTML fragment. Used by the report and the page."""
-    log, kind = result.log, result.kind
-    out = [f'<div class="verdict {kind}"><p class="label">{result.label}</p>'
+def verdict_html(result):
+    out = [f'<div class="verdict {result.kind}"><p class="label">{result.label}</p>'
            f'<p class="answer">{escape(result.headline)}</p></div>']
     out += [f'<p class="warning">{escape(w)}</p>' for w in result.warnings]
+    return "\n".join(out)
+
+
+def details_html(result):
+    """Everything below the verdict. Used by the report and the page."""
+    log, kind = result.log, result.kind
+    out = []
 
     actions = ACTIONS[kind]
     if result.known_only:
@@ -284,7 +300,8 @@ h1, h2 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
 h1 { font-size: 1.7rem; }
 h2 { font-size: 1.35rem; margin-top: 2.5rem; border-bottom: 1px solid var(--line); }
 h3 { font-size: 1.1rem; margin-top: 1.75rem; }
-h4 { font-size: 1rem; margin: 0; font-family: ui-monospace, monospace; }
+h4, h5 { font-size: 1rem; margin: 1.25rem 0 0; }
+.source > h4, .source > h5 { margin: 0; font-family: ui-monospace, monospace; }
 a { color: var(--link); }
 ul, ol { padding-left: 1.25rem; }
 li { margin-bottom: .35rem; }
@@ -337,7 +354,8 @@ def report_page(result, source_name, example=False):
         "<h1>Relatório de triagem do SSH</h1>",
         f'<p class="note">Arquivo: {escape(name(source_name))}</p>',
         banner,
-        render(result),
+        verdict_html(result),
+        details_html(result),
         f'<p class="note">Gerado por <a href="{REPO_URL}">blue-team-soc-lab</a>. '
         "Este relatório contém endereços e nomes de usuário: cuide para quem o envia.</p>",
     )))
@@ -369,9 +387,9 @@ def example_html(file_name, known, title):
     command = f"python3 scripts/report.py evidence/{file_name}"
     if known:
         command += f" --known {','.join(known)}"
-    return (f"<details><summary><strong>{escape(title)}</strong> — resultado: {result.label}</summary>\n"
-            f'<p class="example">Exemplo com <strong>dados inventados</strong>.</p>\n'
-            f"<pre>{escape(command)}</pre>\n{render(result)}\n</details>")
+    return (f"<h3>{escape(title)}</h3>\n{verdict_html(result)}\n"
+            f'<details><summary>Ver o relatório completo (dados inventados)</summary>\n'
+            f"<pre>{escape(command)}</pre>\n{details_html(result).replace('h4>', 'h5>').replace('h3>', 'h4>')}\n</details>")
 
 
 def site():
@@ -379,6 +397,10 @@ def site():
     body = f"""<h1>Relatório de triagem do SSH: alguém tentou entrar no seu servidor, e conseguiu?</h1>
 <p>Você entrega um log de SSH e recebe, em português simples, o que foi visto, o veredito e o que fazer agora.</p>
 <p><a href="{REPO_URL}">Código no GitHub</a></p>
+<h2>Exemplos</h2>
+<p>Os quatro relatórios abaixo vêm de logs de exemplo <strong>inventados</strong>, com endereços reservados
+para documentação. Nenhum é de um cliente ou de um incidente real.</p>
+{chr(10).join(example_html(*example) for example in EXAMPLES)}
 <h2>Para quem é</h2>
 <ul>
 <li>Quem cuida de poucos servidores Linux e não tem uma equipe de segurança.</li>
@@ -386,10 +408,6 @@ def site():
 </ul>
 <p>Wazuh e fail2ban já detectam e bloqueiam força bruta, e fazem isso em tempo real. Esta ferramenta não
 os substitui: ela só explica a triagem, em especial a pergunta “o invasor entrou?”. Não é um SIEM.</p>
-<h2>Exemplos</h2>
-<p>Os quatro relatórios abaixo vêm de logs de exemplo <strong>inventados</strong>, com endereços reservados
-para documentação. Nenhum é de um cliente ou de um incidente real.</p>
-{chr(10).join(example_html(*example) for example in EXAMPLES)}
 <h2>Como rodar em 5 minutos</h2>
 <p>Precisa de Git e Python 3.10 ou mais novo. Nada para instalar além disso. No Windows, use <code>py</code>
 no lugar de <code>python3</code>.</p>
