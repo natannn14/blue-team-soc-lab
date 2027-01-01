@@ -44,7 +44,8 @@ the test suite on creation. Or locally, no dependencies beyond Python 3.10+:
 ```bash
 make demo            # offline replay: sample auth log -> T1110 alert + triage verdict
 make demo-scenarios  # same detection, four outcomes: attempt, compromise, typo, known scanner
-make test   # 75 unit tests
+make test   # 89 unit tests
+make wazuh-test   # the rules in a real Wazuh 4.14.11 engine (docker or podman)
 ```
 
 ![Wazuh alert 100002 - SSH brute force, level 10](evidence/phase4-wazuh-alert-100002.png)
@@ -90,14 +91,14 @@ A brute-force alert nobody sees in time is the same as no alert. Junior SOC work
 
 ## Current state
 
-Live Wazuh detection validated and documented; test suite and CI green on main. Known gap (MITRE T1078): a login that succeeds after only the `100002` alert raises no compromise alert. With `wazuh-logtest` on 2026-12-31, Wazuh's stock rule `40112` fired after its own `5712` but not after `100002`, and eight failures for an existing user did not fire the stock `5763` ([output](evidence/phase6-wazuh-logtest-40112.txt)). Not fixed. How the custom rules differ from the stock ones is in [`detections/README.md`](detections/README.md).
+Live Wazuh detection validated and documented; test suite and CI green on main. Known gap (MITRE T1078): a login that succeeds after only the `100002` alert raises no compromise alert. With `wazuh-logtest` on 2026-12-31, Wazuh's stock rule `40112` fired after its own `5712` but not after `100002`, and eight failures for an existing user did not fire the stock `5763` ([output](evidence/phase6-wazuh-logtest-40112.txt)). In CI, on a stock 4.14.11 engine without `100002`, the same eight failures fire `5763` and then `40112`. Not fixed. How the custom rules differ from the stock ones is in [`detections/README.md`](detections/README.md).
 
 ## Skills Demonstrated
 
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening (CIS Controls) | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (75 unit tests) |
+| Python automation and testing | `tests/` (89 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` (simulated exercise), `scripts/triage_cves.py` over Trivy JSON |
 | Incident response (NIST SP 800-61) | `playbooks/ir-ssh-bruteforce.md` |
 | Alert triage and escalation | Decision guide in the playbook, `playbooks/triage-casebook.md`, verdicts in `scripts/demo.py` |
@@ -186,7 +187,7 @@ Ubuntu Server 24.04 LTS, Fedora or WSL, with `ufw` or `firewalld` for the firewa
 ```bash
 python3 scripts/audit_hardening.py          # human-readable report
 python3 scripts/audit_hardening.py --json   # JSON for automation
-make test                                   # 75 unit tests
+make test                                   # 89 unit tests
 ```
 
 Exit code is `0` when every check passes and `1` when any check warns.
@@ -230,8 +231,7 @@ Summary: 6 PASS / 0 WARN out of 6 checks
   the docs and the code in step.
 - [ ] **Open:** real Trivy scan and rescan of the lab image
   (`reports/cve-assessment.md`, section 5); detection of a login after a brute force
-  that `100002` caught; and the control `M6` of
-  `docs/wazuh-logtest-40112-runbook.md` (the same attack without `100002`).
+  that `100002` caught.
 
 ## Repository Structure
 
@@ -246,6 +246,7 @@ blue-team-soc-lab/
 │   ├── analyze_capture.py
 │   ├── demo.py
 │   ├── triage_cves.py
+│   ├── wazuh_engine_check.py               # rules in a real analysisd (CI)
 │   └── simulate_ssh_failures.sh
 ├── tests/
 ├── detections/

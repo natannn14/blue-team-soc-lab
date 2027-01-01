@@ -4,7 +4,8 @@
 active. All three matched the prediction ([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)).
 P1, P3 (which rules exist) and the override half of P5 were reported afterwards. P2, P4, the
 full file of `100002`, the IP list and `S2` to `S5` were not. `M2` to `M4` do not apply,
-because `M1` did not fire `40112`. The control for `M5`, case `M6`, is **pending**.
+because `M1` did not fire `40112`. The control for `M5`, case `M6`, was **run in CI**, not on
+the server.
 
 **Question:** five failed SSH logins fire `100002`; then a login from the same IP succeeds.
 Does the stock rule `40112` fire on that success?
@@ -370,16 +371,21 @@ grep -nE "full event:|^[[:space:]]id: |WARNING|Trying rule: (5763|40112) |Rule (
 **Observed:** with `100002` installed, eight failures for an existing user did not fire
 `5763`, and the success that followed raised no compromise alert. No `WARNING` line.
 
-**Not proven:** that `100002` is the cause. There was no run without it. The stock
+**Not shown by this run:** that `100002` is the cause. There was no run without it on that
+server; [`M6`](#case-m6-control-without-100002) is the control, in CI. The stock
 definition of `5763` asks for 8 failures in 120 s, so it should fire on line 8; the source
 reading says `100002` is why it did not. More than eight failures and active response were
 not tested. A logtest session handles one line at a time, while a running manager matches
 rules on several threads, so a fast real burst could behave differently.
 
-## Case M6: control without `100002` (pending)
+## Case M6: control without `100002`
 
-**Not run.** Feed the nine `M5` lines to a manager of the same version that does **not**
-have `100002`: a throwaway one or a CI job. **Never remove the rule from the server in use.**
+**Run in CI** (first run 2027-01-01 UTC) on a throwaway manager from the
+`wazuh/wazuh-manager:4.14.11` image, not on `srv-npc`
+([script](../scripts/wazuh_engine_check.py)). It feeds the nine `M5` lines to a manager that
+does **not** have `100002`. **Never remove the rule from the server in use.**
+
+Result: lines 1 to 7 `5760`, line 8 `5763`, line 9 `40112`. The first row below applies.
 
 | Observed on lines 8 and 9 | What it shows |
 | :--- | :--- |
@@ -449,7 +455,7 @@ All links are to the `v4.14.11` tag. These are readings of the code, not observe
   and `100002` asks only for the same address. PAM rule `5503` needs a PAM line, and none is
   used. [`5763`](https://github.com/wazuh/wazuh/blob/v4.14.11/ruleset/rules/0095-sshd_rules.xml#L479)
   needs 8.
-- **`5763` after `100002` (the explanation of `M5`, to be confirmed by `M6`).** A `frequency` of N is stored as N-2, the
+- **`5763` after `100002` (the explanation of `M5`; `M6` in CI agrees with it).** A `frequency` of N is stored as N-2, the
   number of earlier events needed besides the current one and one more
   ([rules.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/rules.c#L2317-L2325)):
   `100002` fires on the fifth alert, `5763` on the eighth. Both search the list of `5760`
@@ -476,6 +482,6 @@ All links are to the `v4.14.11` tag. These are readings of the code, not observe
   ([logtest.c](https://github.com/wazuh/wazuh/blob/v4.14.11/src/analysisd/logtest.c#L302-L391))
   only keeps the event in the session's memory. `Alert to be generated` is a message.
 
-**Unknown:** what `M6` shows, whether the installed package (`v4.14.11`, `rc2`) was built from exactly this
+**Unknown:** what `M6` would show on the server itself, whether the installed package (`v4.14.11`, `rc2`) was built from exactly this
 source, what a running manager does with real agent events, and whether
 Wazuh intends the load-order behavior. No documentation or issue about it was found.

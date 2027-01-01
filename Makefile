@@ -1,10 +1,14 @@
-.PHONY: audit test analyze-sample demo demo-scenarios triage
+.PHONY: audit test wazuh-test analyze-sample demo demo-scenarios triage
 
 audit:
 	python3 scripts/audit_hardening.py
 
 test:
 	python3 -m unittest discover -s tests -v
+
+# Needs docker or podman; pulls about 1 GB the first time.
+wazuh-test:
+	python3 scripts/wazuh_engine_check.py
 
 analyze-sample:
 	python3 scripts/analyze_capture.py evidence/sample-tcpdump.txt

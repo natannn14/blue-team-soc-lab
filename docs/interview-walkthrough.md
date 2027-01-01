@@ -50,8 +50,8 @@ succeeded.
   Wazuh's own `5712`, but not after my custom `100002`. Then eight failures
   for an existing user did not fire the stock `5763`, and the login after them
   raised no compromise alert. By the source, lowering the threshold to 5 is
-  what keeps `5763` from counting to 8; I have not yet run the control without
-  my rule, so that part is an explanation, not a proof. It is not fixed. My
+  what keeps `5763` from counting to 8. A CI job runs the control on a throwaway
+  4.14.11 engine: without my rule, `5763` fires and then `40112`. It is not fixed. My
   `100005` is an untested exercise, not the fix
   (`docs/wazuh-logtest-40112-runbook.md`, cases `M5` and `M6`).
 - The detection is lab-tested, not tuned on production traffic.
