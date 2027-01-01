@@ -2,120 +2,218 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-mIE2z6kSYsh4NXIyoQ/G5sZibnm29op+LJBz8+wDoV8='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-LNDu4W3HGQdqpOs12/ZD+feCnfSdqu4eBucM9/elteI='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relatório de triagem do SSH</title>
-<style>
-:root { color-scheme: light dark; --bg: #fbfaf7; --fg: #1d1d1b; --soft: #55534d; --line: #d5d2c8;
-  --box: #f1efe8; --link: #1f4e79; --bad: #a3231b; --warn: #855400; --calm: #1f4e79; --none: #55534d; }
-@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --fg: #e8e6e1; --soft: #b4b1a9; --line: #3d3e41;
-  --box: #212326; --link: #9cc7f0; --bad: #ff9d94; --warn: #f0bd66; --calm: #9cc7f0; --none: #b4b1a9; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.55 system-ui, sans-serif;
-  overflow-wrap: anywhere; }
-main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
-h1, h2 { font-family: Georgia, "Times New Roman", serif; line-height: 1.25; }
-h1 { font-size: 1.7rem; }
-h2 { font-size: 1.35rem; margin-top: 2.5rem; border-bottom: 1px solid var(--line); }
-h3 { font-size: 1.1rem; margin-top: 1.75rem; }
-h4, h5 { font-size: 1rem; margin: 1.25rem 0 0; }
-.source > h4, .source > h5 { margin: 0; font-family: ui-monospace, monospace; }
-a { color: var(--link); }
-ul, ol { padding-left: 1.25rem; }
-li { margin-bottom: .35rem; }
-pre { background: var(--box); padding: .75rem; white-space: pre-wrap; }
-.note { color: var(--soft); }
-.example { border: 1px dashed var(--line); padding: .5rem .75rem; }
-.verdict { border-left: .4rem solid var(--none); background: var(--box); padding: .75rem 1rem; }
-.verdict p { margin: .25rem 0; }
-.label { font-weight: 700; color: var(--none); }
-.answer { font-size: 1.15rem; }
-.compromise { border-color: var(--bad); } .compromise .label { color: var(--bad); }
-.attempt { border-color: var(--warn); } .attempt .label { color: var(--warn); }
-.below { border-color: var(--calm); } .below .label { color: var(--calm); }
+<meta name="description" content="Analise o log de SSH no seu computador e receba, em português, o que aconteceu e o que fazer agora.">
+<title>Alguém entrou no seu servidor? Triagem de log SSH</title>
+<style>@font-face { font-family: "Public Sans"; font-weight: 400; font-display: swap; src: url(fonts/public-sans-400.woff2) format("woff2"); }
+@font-face { font-family: "Public Sans"; font-weight: 700; font-display: swap; src: url(fonts/public-sans-700.woff2) format("woff2"); }
+@font-face { font-family: "JB Mono"; font-weight: 600; font-display: swap; src: url(fonts/jetbrains-mono-600.woff2) format("woff2"); }
+
+:root { color-scheme: light dark;
+  --bg: #FFFFFF; --box: #F0F3F5; --text: #16202A; --soft: #4A5763; --border: #74818D;
+  --action: #0B5A7A; --bad: #A61B1B; --try: #7A4B00; --on-action: #FFFFFF; --hover: #08445D; --active: #062F40;
+  --sans: system-ui, sans-serif; --mono: ui-monospace, monospace; }
+@media screen and (prefers-color-scheme: dark) { :root {
+  --bg: #14191E; --box: #1E252C; --text: #E6EAED; --soft: #AAB4BD; --border: #75828E;
+  --action: #7CC4E0; --bad: #FF9C92; --try: #EDB95E; --on-action: #14191E; --hover: #A5D8EC; --active: #C5E7F4; } }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--text); font: 1rem/1.5 var(--sans); overflow-wrap: break-word; }
+h1, h2, h3, h4, h5 { font-weight: 700; text-wrap: balance; }
+h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; }
+h2 { font-size: 1.25rem; line-height: 1.3; }
+h3, h4, h5 { font-size: 1rem; line-height: 1.4; }
+p, li, dd { text-wrap: pretty; }
+time, code, .id { font-family: var(--mono); font-weight: 600; font-variant-ligatures: none; }
+.id { overflow-wrap: anywhere; }
+a { color: var(--action); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+ul, ol { padding-left: 1.5rem; }
+.soft { color: var(--soft); font-size: .875rem; }
 .warning { color: var(--bad); font-weight: 700; }
-.source { border-top: 1px solid var(--line); padding: .75rem 0; }
-.source p { margin: .35rem 0; }
-dl { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr; gap: .15rem .75rem; margin: 0; }
-dt { color: var(--soft); } dd { margin: 0; }
-details { margin: .75rem 0; }
-summary { cursor: pointer; padding: .35rem 0; }
+
+.compromise { --tone: var(--bad); }
+.attempt { --tone: var(--try); }
+.below, .unreadable { --tone: var(--soft); }
+.card { --mark-bg: var(--box); background: var(--box); border-radius: 8px; border-top: 4px solid var(--tone);
+  padding: 1.5rem .75rem 1rem; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.verdict-title { color: var(--tone); text-transform: uppercase; font-size: 1.75rem; line-height: 1.2; letter-spacing: 0; }
+.sentence { font-size: 1.25rem; line-height: 1.4; }
+.todo { border-top: 1px solid var(--border); padding-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+
+/* Timeline: time, rail, what happened. The rail and the marks are borders. */
+.timeline { list-style: none; padding-left: 0; font-variant-numeric: tabular-nums; }
+.timeline li { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); column-gap: 1.5rem; position: relative; margin: 0; padding-block: .5rem; align-items: baseline; }
+.timeline li::before { content: ""; position: absolute; left: 5.875rem; top: 0; bottom: 0; border-left: 2px solid var(--border); }
+.timeline li:first-child::before { top: 1.25rem; }
+.timeline li:last-child::before { bottom: auto; height: 1.25rem; }
+.timeline li::after { content: ""; position: absolute; left: calc(5.875rem - 5px); top: 1rem; width: 12px; height: 12px; box-sizing: border-box;
+  border: 2px solid var(--soft); border-radius: 50%; background: var(--mark-bg, var(--bg)); }
+.timeline li.limit::after { border: 6px solid var(--try); }
+.timeline li.login::after { left: calc(5.875rem - 6px); top: .95rem; width: 14px; height: 14px; border-radius: 0; border: 7px solid var(--bad); }
+.timeline small { display: block; font-size: .875rem; }
+.timeline .limit { color: var(--try); }
+.timeline .login { color: var(--bad); }
+.timeline .login span { font-weight: 700; }
+
+.source { border-top: 1px solid var(--border); padding-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+dl { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: .25rem .5rem; }
+dt { color: var(--soft); }
+summary { min-height: 2.75rem; padding-block: .625rem; color: var(--action); cursor: pointer; }
+summary:hover { color: var(--hover); }
+
+:root { --sans: "Public Sans", system-ui, sans-serif; --mono: "JB Mono", ui-monospace, monospace; }
+body { font-synthesis: none; }
+.wrap { max-width: 70rem; margin: 0 auto; padding-inline: 1rem; }
+main.wrap { padding-block: 1.5rem 3rem; display: flex; flex-direction: column; gap: 3rem; }
+h1 span { display: block; }
+p, .detail li { max-width: 36rem; }
+.first { display: flex; flex-direction: column; gap: 3rem; }
+.hero, .actions { display: flex; flex-direction: column; gap: 1rem; align-items: flex-start; }
+.lead { font-size: 1.25rem; line-height: 1.45; color: var(--soft); max-width: 32rem; }
+.actions { gap: .5rem; margin-top: .5rem; }
+.button { display: inline-flex; align-items: center; min-height: 3rem; padding: .5rem 1.5rem; border-radius: 4px;
+  background: var(--action); color: var(--on-action); text-decoration: none; font-weight: 700; }
+.button:hover { background: var(--hover); }
+.button:active { background: var(--active); }
+.aside { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; }
+.quiet { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 1rem; }
+.quiet:hover { color: var(--hover); }
+.who { display: flex; flex-wrap: wrap; column-gap: 1.5rem; row-gap: .25rem; font-size: .875rem; }
+.who div { display: flex; gap: .5rem; min-width: 0; }
+.card > .soft { margin-bottom: -.75rem; }
+.card > details { margin-block: -.5rem; }
+
+.others { display: flex; flex-direction: column; gap: 1rem; }
+.rows { list-style: none; padding-left: 0; }
+.row { border-top: 1px solid var(--border); padding-block: 1rem .5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.row-head { border-left: 4px solid var(--tone); padding-left: .5rem; align-self: start; }
+.label { color: var(--tone); font-size: .875rem; font-weight: 700; }
+.detail { display: flex; flex-direction: column; gap: .5rem; padding-block: .5rem 1rem; font-size: .875rem; overflow-wrap: anywhere; }
+.detail h3, .detail h4, .detail h5 { font-size: .875rem; margin-top: .5rem; }
+pre { background: var(--box); border-radius: 8px; padding: 1rem; font: inherit; font-size: .875rem; line-height: 1.7;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.card pre { background: var(--bg); }
+code { font-size: .875em; }
+pre code { display: block; font-size: 1em; padding-left: 2ch; text-indent: -2ch; }
+.run, .limits { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.limits { border-top: 1px solid var(--border); padding-top: 1.5rem; gap: .5rem; }
+footer.wrap { padding-bottom: 3rem; color: var(--soft); font-size: .875rem; }
+footer p { border-top: 1px solid var(--border); padding-top: 1rem; max-width: none; }
+
+@media (min-width: 40rem) {
+  .wrap { padding-inline: 3rem; }
+  .card { padding-inline: 1.5rem; }
+  .row { grid-template-columns: 22rem minmax(0, 1fr); column-gap: 3rem; }
+}
+@media (min-width: 60rem) {
+  main.wrap { padding-block: 3rem 4.5rem; gap: 4.5rem; }
+  h1 { font-size: 2.5rem; line-height: 1.15; }
+  /* The text column is centred on the card, so the space is shared above and below. */
+  .first { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); column-gap: 4.5rem; align-items: center; }
+  .first:has(details[open]) { align-items: start; }
+  .hero { gap: 1.5rem; }
+  .run, .limits { display: grid; grid-template-columns: 22rem minmax(0, 1fr); column-gap: 3rem; align-items: start; }
+  .run > *, .limits > * { grid-column: 2; }
+  .run > h2 { grid-column: 1; grid-row: 1 / span 4; }
+  .limits > h2 { grid-column: 1; grid-row: 1 / span 2; }
+}
+@media print {
+  body { font-size: 11pt; }
+  .button { display: none; }
+  main.wrap, .first, .run, .limits { display: block; }
+  main.wrap > *, .first > * { margin-bottom: 24px; }
+  details::details-content { content-visibility: visible; display: block; }
+  li, .todo, pre { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
 </style>
 </head>
 <body>
-<main>
-<h1>Relatório de triagem do SSH: alguém tentou entrar no seu servidor, e conseguiu?</h1>
-<p>Você entrega um log de SSH e recebe, em português simples, o que foi visto, o veredito e o que fazer agora.</p>
-<p><a href="https://github.com/natannn14/blue-team-soc-lab">Código no GitHub</a></p>
-<h2>Exemplos</h2>
-<p>Os quatro relatórios abaixo vêm de logs de exemplo <strong>inventados</strong>, com endereços reservados
-para documentação. Nenhum é de um cliente ou de um incidente real.</p>
-<h3>Senhas erradas e depois um login</h3>
-<div class="verdict compromise"><p class="label">Possível invasão</p><p class="answer">Há sinal de que alguém pode ter entrado: junto de várias senhas erradas, um login foi aceito do endereço 203.0.113.45, usuário “deploy”.</p></div>
-<details><summary>Ver o relatório completo (dados inventados)</summary>
-<pre>python3 scripts/report.py evidence/scenario-compromise-auth.log</pre>
-<h4>O que fazer agora</h4><ol><li>Pergunte agora à pessoa dona da conta se foi ela quem fez esse login, nesse horário, desse endereço.</li><li>Guarde uma cópia do log antes de mexer no servidor.</li><li>Se ninguém reconhecer o login, peça ajuda a quem administra o servidor, se não for você: tire o servidor da rede (mantendo um acesso por console), encerre as sessões, troque as senhas e revogue as chaves SSH.</li><li>Procure o que o invasor pode ter deixado: chaves de acesso novas (arquivo ~/.ssh/authorized_keys de cada usuário), usuários novos, tarefas agendadas.</li></ol>
-<h4>O que foi visto, por endereço de origem</h4>
-<section class="source"><h5>203.0.113.45</h5><p>6 senhas erradas. Um login foi aceito para o usuário “deploy” em 01/12 03:13:04, depois de o limite ser atingido.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd>deploy, guest, root, admin, ubuntu</dd><dt>Primeira</dt><dd>01/12 03:12:45</dd><dt>Última</dt><dd>01/12 03:12:58</dd></dl></section>
-<h4>Logins aceitos</h4><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p><ul><li>deploy, de 203.0.113.45: 1 login</li><li>deploy, de 192.0.2.10: 1 login</li></ul>
-<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 12</li><li>Linhas de login SSH entendidas: 8</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 4</li></ul>
-<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
-</details>
-<h3>Muitas senhas erradas seguidas</h3>
-<div class="verdict attempt"><p class="label">Tentativa de invasão</p><p class="answer">Alguém tentou adivinhar senhas (1 endereço passou do limite de 5 senhas erradas em 5 minutos), e nas linhas lidas não aparece login aceito desses endereços depois disso.</p></div>
-<details><summary>Ver o relatório completo (dados inventados)</summary>
-<pre>python3 scripts/report.py evidence/sample-auth.log</pre>
+<main class="wrap">
+<div class="first">
+<div class="hero">
+<h1>Alguém tentou entrar no seu servidor? <span>E conseguiu?</span></h1>
+<p class="lead">Entregue o log de SSH (registro de acessos). Receba em português o que aconteceu e o que fazer agora.</p>
+<div class="actions">
+<a class="button" href="#rodar">Rodar no meu computador</a>
+<p class="aside"><a class="quiet" href="https://github.com/natannn14/blue-team-soc-lab">Ver o código</a>
+<span class="soft">A ferramenta roda no seu computador e não envia o log.</span></p>
+</div>
+</div>
+<section class="card compromise" aria-labelledby="veredito"><p class="soft">Exemplo inventado</p><h2 id="veredito" class="verdict-title">Possível invasão</h2><p class="sentence">Um login foi aceito 6 segundos após a última senha errada. O log não prova quem entrou.</p><dl class="who"><div><dt>Endereço</dt><dd><span class="id">203.0.113.45</span></dd></div><div><dt>Usuário</dt><dd><span class="id">deploy</span></dd></div></dl>
+<ol class="timeline"><li class="fail"><time datetime="03:12:45">03:12:45</time><span>primeira senha errada</span></li><li class="limit"><time datetime="03:12:55">03:12:55</time><span>quinta: limite atingido (5 senhas erradas em 5 minutos)</span></li><li class="fail"><time datetime="03:12:58">03:12:58</time><span>sexta e última</span></li><li class="login"><time datetime="03:13:04">03:13:04</time><span>login aceito: <span class="id">deploy</span></span></li></ol>
+<div class="todo"><h3>O que fazer agora</h3><p>Pergunte agora à pessoa dona da conta se foi ela quem fez esse login, nesse horário, desse endereço.</p></div>
+<details><summary>Ver os outros passos e o relatório</summary>
+<div class="detail"><h3>Depois disso</h3><ol start="2"><li>Guarde uma cópia do log antes de mexer no servidor.</li><li>Se ninguém reconhecer o login, peça ajuda a quem administra o servidor, se não for você: tire o servidor da rede (mantendo um acesso por console), encerre as sessões, troque as senhas e revogue as chaves SSH.</li><li>Procure o que o invasor pode ter deixado: chaves de acesso novas (arquivo ~/.ssh/authorized_keys de cada usuário), usuários novos, tarefas agendadas.</li></ol>
+<h3>O que foi visto, por endereço de origem</h3>
+<section class="source"><h4><span class="id">203.0.113.45</span></h4><p>6 senhas erradas. Um login foi aceito para o usuário “deploy” em 01/12 03:13:04, depois de o limite ser atingido.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd><span class="id">deploy</span>, <span class="id">guest</span>, <span class="id">root</span>, <span class="id">admin</span>, <span class="id">ubuntu</span></dd><dt>Primeira</dt><dd>01/12 03:12:45</dd><dt>Última</dt><dd>01/12 03:12:58</dd></dl></section>
+<h3>Logins aceitos</h3><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p><ul><li><span class="id">deploy</span>, de <span class="id">203.0.113.45</span>: 1 login</li><li><span class="id">deploy</span>, de <span class="id">192.0.2.10</span>: 1 login</li></ul>
+<h3>Quanto do arquivo foi entendido</h3><ul><li>Linhas lidas: 12</li><li>Linhas de login SSH entendidas: 8</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 4</li></ul>
+<p>Comando que gera este relatório:</p><pre><code>python3 scripts/report.py evidence/scenario-compromise-auth.log</code></pre></div></details></section>
+</div>
+<section class="run" id="rodar" aria-labelledby="rodar-t">
+<h2 id="rodar-t">Rode com três comandos</h2>
+<p>Precisa de Git e Python 3.10 ou mais novo. No Windows, use <code>py</code> no lugar de <code>python3</code>.</p>
+<pre><code>git clone https://github.com/natannn14/blue-team-soc-lab.git</code><code>cd blue-team-soc-lab</code><code>python3 scripts/report.py</code></pre>
+<p>Depois, abra o arquivo report.html no navegador.</p>
+<details><summary>Usar meu próprio log</summary>
+<div class="detail">
+<p>No servidor Linux:</p>
+<pre><code>sudo journalctl -t sshd -t sshd-session -o short-iso &gt; ssh.log</code><code>python3 scripts/report.py ssh.log</code></pre>
+<p>Se o servidor grava em arquivo, use uma cópia de /var/log/auth.log (Debian, Ubuntu) ou
+/var/log/secure (Fedora, RHEL). O log tem endereços e nomes de usuário: analise no seu computador
+e não o envie a ninguém sem autorização.</p>
+</div></details>
+</section>
+<section class="others" aria-labelledby="outros-t">
+<h2 id="outros-t">Outros três casos, também inventados</h2>
+<ul class="rows">
+<li class="row attempt">
+<div class="row-head"><h3>Muitas senhas erradas seguidas</h3><p class="label">Tentativa de invasão</p></div>
+<div><p>6 senhas erradas de um só endereço. O log não mostra login aceito dele.</p>
+<details><summary>Ver detalhes</summary>
+<div class="detail"><pre><code>python3 scripts/report.py evidence/sample-auth.log</code></pre>
 <h4>O que fazer agora</h4><ol><li>Bloqueie o endereço no firewall, ou use uma ferramenta como o fail2ban.</li><li>Passe a entrar por chave SSH e desative o login por senha (teste a chave em outra janela antes de fechar a atual).</li><li>Volte a conferir o log: um login aceito desse endereço muda o resultado.</li></ol>
 <h4>O que foi visto, por endereço de origem</h4>
-<section class="source"><h5>203.0.113.10</h5><p>6 senhas erradas: passou do limite. Nas linhas lidas não há login aceito deste endereço depois disso.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd>root, admin, ubuntu</dd><dt>Primeira</dt><dd>01/12 03:12:45</dd><dt>Última</dt><dd>01/12 03:12:58</dd></dl></section>
-<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 9</li><li>Linhas de login SSH entendidas: 6</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul>
-<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
-</details>
-<h3>Usuário que errou a senha</h3>
-<div class="verdict below"><p class="label">Nada acima do limite</p><p class="answer">Nas linhas entendidas, nenhum endereço chegou a 5 senhas erradas em 5 minutos.</p></div>
-<details><summary>Ver o relatório completo (dados inventados)</summary>
-<pre>python3 scripts/report.py evidence/scenario-typo-auth.log</pre>
+<section class="source"><h5><span class="id">203.0.113.10</span></h5><p>6 senhas erradas: passou do limite. Nas linhas lidas não há login aceito deste endereço depois disso.</p><p class="soft">Dia 01/12</p><ol class="timeline"><li class="fail"><time datetime="03:12:45">03:12:45</time><span>primeira senha errada</span></li><li class="limit"><time datetime="03:12:55">03:12:55</time><span>quinta: limite atingido (5 senhas erradas em 5 minutos)</span></li><li class="fail"><time datetime="03:12:58">03:12:58</time><span>sexta e última</span></li></ol><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd><span class="id">root</span>, <span class="id">admin</span>, <span class="id">ubuntu</span></dd></dl></section>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 9</li><li>Linhas de login SSH entendidas: 6</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul></div></details></div>
+</li>
+<li class="row below">
+<div class="row-head"><h3>Usuário que errou a senha</h3><p class="label">Nada acima do limite</p></div>
+<div><p>3 senhas erradas, abaixo do limite, e depois um login. Provável erro de digitação.</p>
+<details><summary>Ver detalhes</summary>
+<div class="detail"><pre><code>python3 scripts/report.py evidence/scenario-typo-auth.log</code></pre>
 <h4>O que fazer agora</h4><ol><li>Confira se os logins aceitos listados abaixo são de pessoas que você conhece.</li><li>Se desconfiar de algo, analise um período maior do log.</li></ol>
 <h4>O que foi visto, por endereço de origem</h4>
-<section class="source"><h5>192.0.2.10</h5><p>3 senhas erradas e depois um login foi aceito para o usuário “deploy” em 01/12 09:01:41. Abaixo do limite; parece erro de digitação.</p><dl><dt>Senhas erradas</dt><dd>3</dd><dt>Usuários tentados</dt><dd>deploy</dd><dt>Primeira</dt><dd>01/12 09:01:12</dd><dt>Última</dt><dd>01/12 09:01:27</dd></dl></section>
-<h4>Logins aceitos</h4><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p><ul><li>deploy, de 192.0.2.10: 1 login</li></ul>
-<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 7</li><li>Linhas de login SSH entendidas: 4</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul>
-<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
-</details>
-<h3>Scanner conhecido da própria rede</h3>
-<div class="verdict attempt"><p class="label">Limite atingido por endereço conhecido</p><p class="answer">Um endereço que você marcou como conhecido passou do limite de senhas erradas; confirme com o responsável.</p></div>
-<details><summary>Ver o relatório completo (dados inventados)</summary>
-<pre>python3 scripts/report.py evidence/scenario-known-scanner-auth.log --known 198.51.100.20</pre>
+<section class="source"><h5><span class="id">192.0.2.10</span></h5><p>3 senhas erradas e depois um login foi aceito para o usuário “deploy” em 01/12 09:01:41. Abaixo do limite; parece erro de digitação.</p><dl><dt>Senhas erradas</dt><dd>3</dd><dt>Usuários tentados</dt><dd><span class="id">deploy</span></dd><dt>Primeira</dt><dd>01/12 09:01:12</dd><dt>Última</dt><dd>01/12 09:01:27</dd></dl></section>
+<h4>Logins aceitos</h4><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p><ul><li><span class="id">deploy</span>, de <span class="id">192.0.2.10</span>: 1 login</li></ul>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 7</li><li>Linhas de login SSH entendidas: 4</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul></div></details></div>
+</li>
+<li class="row attempt">
+<div class="row-head"><h3>Scanner conhecido da própria rede</h3><p class="label">Limite atingido por endereço conhecido</p></div>
+<div><p>6 senhas erradas de um endereço marcado como conhecido. Passou do limite: confirme com o responsável.</p>
+<details><summary>Ver detalhes</summary>
+<div class="detail"><pre><code>python3 scripts/report.py evidence/scenario-known-scanner-auth.log --known 198.51.100.20</code></pre>
 <h4>O que fazer agora</h4><ol><li>Confirme com o responsável pelo endereço conhecido que a atividade era dele.</li><li>Ajuste a credencial ou o agendamento que está errando a senha.</li></ol>
 <h4>O que foi visto, por endereço de origem</h4>
-<section class="source"><h5>198.51.100.20</h5><p>6 senhas erradas: passou do limite, mas você marcou este endereço como conhecido. Confirme com o responsável; não bloqueie sem falar com ele.</p><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd>scanuser</dd><dt>Primeira</dt><dd>01/12 01:00:02</dd><dt>Última</dt><dd>01/12 01:00:07</dd></dl></section>
-<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 9</li><li>Linhas de login SSH entendidas: 6</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul>
-<h4>Limites desta análise</h4><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
-</details>
-<h2>Para quem é</h2>
-<ul>
-<li>Quem cuida de poucos servidores Linux e não tem uma equipe de segurança.</li>
-<li>Analista júnior aprendendo triagem de alertas.</li>
+<section class="source"><h5><span class="id">198.51.100.20</span></h5><p>6 senhas erradas: passou do limite, mas você marcou este endereço como conhecido. Confirme com o responsável; não bloqueie sem falar com ele.</p><p class="soft">Dia 01/12</p><ol class="timeline"><li class="fail"><time datetime="01:00:02">01:00:02</time><span>primeira senha errada</span></li><li class="limit"><time datetime="01:00:06">01:00:06</time><span>quinta: limite atingido (5 senhas erradas em 5 minutos)</span></li><li class="fail"><time datetime="01:00:07">01:00:07</time><span>sexta e última</span></li></ol><dl><dt>Senhas erradas</dt><dd>6</dd><dt>Usuários tentados</dt><dd><span class="id">scanuser</span></dd></dl></section>
+<h4>Quanto do arquivo foi entendido</h4><ul><li>Linhas lidas: 9</li><li>Linhas de login SSH entendidas: 6</li><li>Linhas do sshd vistas, mas não avaliadas: 0</li><li>Outras linhas (não são do sshd ou têm formato desconhecido): 3</li></ul></div></details></div>
+</li>
 </ul>
-<p>Wazuh e fail2ban já detectam e bloqueiam força bruta, e fazem isso em tempo real. Esta ferramenta não
-os substitui: ela só explica a triagem, em especial a pergunta “o invasor entrou?”. Não é um SIEM.</p>
-<h2>Como rodar em 5 minutos</h2>
-<p>Precisa de Git e Python 3.10 ou mais novo. Nada para instalar além disso. No Windows, use <code>py</code>
-no lugar de <code>python3</code>.</p>
-<pre>git clone https://github.com/natannn14/blue-team-soc-lab.git
-cd blue-team-soc-lab
-python3 scripts/report.py</pre>
-<p>Abra o arquivo <code>report.html</code> no navegador. Para usar o seu log, no servidor Linux:</p>
-<pre>sudo journalctl -t sshd -t sshd-session -o short-iso &gt; ssh.log
-python3 scripts/report.py ssh.log</pre>
-<p>Se o servidor grava em arquivo, use uma cópia de <code>/var/log/auth.log</code> (Debian, Ubuntu) ou
-<code>/var/log/secure</code> (Fedora, RHEL). O log tem endereços e nomes de usuário: analise no seu computador
-e não o envie a ninguém sem autorização.</p>
-<h2>Limites</h2>
-<ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul>
-<p class="note">Esta página não recebe arquivos: tudo roda no seu computador. Projeto de estudo de um estudante
-de Engenharia de Computação; o relatório e esta página foram escritos com ajuda de IA.</p>
+</section>
+<section class="limits" aria-labelledby="limites-t">
+<h2 id="limites-t">Limites</h2>
+<p>Não é um SIEM e não bloqueia nada; Wazuh e fail2ban já detectam e bloqueiam. Um ataque lento, ou um login
+vindo de outro endereço, pode passar sem alerta.</p>
+<details><summary>Ver todos os limites</summary>
+<div class="detail"><ul><li>Lê só o arquivo que você passar, uma vez. Não monitora em tempo real, não bloqueia nada e não é um SIEM.</li><li>Conta só senhas erradas (“Failed password”): 5 do mesmo endereço em 5 minutos. Não vê ataques lentos nem ataques divididos entre muitos endereços.</li><li>Um login só é ligado às falhas quando vem do mesmo endereço. Uma senha roubada e usada de outro lugar não aparece como invasão.</li><li>Linhas como “Invalid user”, falhas de chave pública e conexões encerradas são contadas, mas não avaliadas.</li><li>Só o que está no arquivo: um invasor com acesso de administrador pode apagar ou alterar logs.</li><li>O log tradicional não tem ano nem fuso: a ordem é deduzida das datas. Em linhas “message repeated”, todas as repetições recebem o horário da linha de resumo.</li></ul></div></details>
+</section>
 </main>
+<footer class="wrap">
+<p>Projeto de estudo de um estudante de Engenharia de Computação. O relatório e esta página foram feitos com ajuda de IA.</p>
+</footer>
 </body>
 </html>

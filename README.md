@@ -76,7 +76,7 @@ flowchart LR
 make report LOG=ssh.log   # same as scripts/report.py
 make demo                 # terminal replay: sample log -> T1110 alert + triage verdict
 make demo-scenarios       # same detection, four outcomes
-make test                 # 134 unit tests
+make test                 # 145 unit tests
 make wazuh-test           # the rules in a real Wazuh 4.14.11 engine (docker or podman)
 ```
 
@@ -87,7 +87,7 @@ The demo and tests also run in [GitHub Codespaces](https://codespaces.new/natann
 | Skill | Evidence in this repo |
 | :--- | :--- |
 | Linux hardening | `scripts/audit_hardening.py`, `evidence/01-python-hardening-audit.png` |
-| Python automation and testing | `tests/` (134 unit tests) |
+| Python automation and testing | `tests/` (145 unit tests) |
 | Vulnerability management (CVE/CVSS) | `reports/cve-assessment.md` (simulated exercise), `scripts/triage_cves.py` over Trivy JSON |
 | Incident response (NIST SP 800-61: Rev. 2 phases, mapped to Rev. 3) | `playbooks/ir-ssh-bruteforce.md` |
 | Alert triage and escalation | Decision guide in the playbook, `playbooks/triage-casebook.md`, verdicts in `scripts/demo.py`, explained by `scripts/report.py` |
