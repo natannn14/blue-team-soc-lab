@@ -1,17 +1,14 @@
 <!--
-  EXERCISE, not deployed and not validated on a live Wazuh manager.
-  Closest stock rule: 40112 (0280-attack_rules.xml), level 12, a success up to
-  240 s after an authentication_failures alert from the same IP. This version
-  would extend the window to 600 s, raise the level to 13 and follow 100002
-  alone. With wazuh-logtest on 2026-12-31, 40112 did not fire on a success after
-  100002, so that gap is open. This rule does not close it: it was never tested;
-  see detections/README.md.
+  EXERCISE, not deployed. Closest stock rule: 40112 (0280-attack_rules.xml),
+  level 12, a success up to 240 s after an authentication_failures alert from
+  the same IP. This version would extend the window to 600 s, raise the level to
+  13 and follow 100002 alone. Deploying it is not the fix for the gap after
+  100002: that is the file name of 100002 (docs/deploy-100002-load-order.md).
 
   Load order: if_matched_sid only links to a rule that is already loaded, and
-  files load by name. This file name sorts before wazuh-ssh-bruteforce.xml, so
-  with the repo names it would never match, by the source. On the server the
-  file holding 100002 is ssh-bruteforce.xml, which this name sorts after, so
-  that reason does not hold there. Check the deployed names before any use.
+  files load by name. This name sorts after 0279-ssh-bruteforce.xml and after
+  the server's old ssh-bruteforce.xml, but before wazuh-ssh-bruteforce.xml: next
+  to a file with that repo name it would never match, by the source.
 
   What it is meant to catch: a successful SSH login (rule 5715) from the same source IP
   that triggered the brute-force rule 100002 in the last 10 minutes. This is

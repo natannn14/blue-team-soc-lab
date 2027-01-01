@@ -31,17 +31,27 @@ STOCK_LOCAL_RULES = "local_rules.xml"  # shipped by the image, left as it is
 NOFILE = 458752
 
 # Manifest: file name installed on the manager -> file in this repo.
-# Both names were seen on the real server (evidence/phase6-wazuh-logtest-40112.txt).
-# That the server's content equals the repo's is assumed: the full files were not reported.
+# The 100002 file must load before 0280-attack_rules.xml, or stock 40112 does not remember
+# its alerts. This is the name to install (docs/deploy-100002-load-order.md); the real
+# server does not use it yet.
+HOLDER = "0279-ssh-bruteforce.xml"  # the file that holds 100002
 SERVER_RULES = {
-    "ssh-bruteforce.xml": "detections/wazuh-ssh-bruteforce.xml",
+    HOLDER: "detections/wazuh-ssh-bruteforce.xml",
+    "soclab-live.xml": "lab/dashboard/soclab-live.xml",
+}
+# Both names were seen on the real server before the fix
+# (evidence/phase6-wazuh-logtest-40112.txt). That the server's content equals the repo's is
+# assumed: the full files were not reported.
+OLD_HOLDER = "ssh-bruteforce.xml"
+BEFORE_FIX_RULES = {
+    OLD_HOLDER: "detections/wazuh-ssh-bruteforce.xml",
     "soclab-live.xml": "lab/dashboard/soclab-live.xml",
 }
 # 100005 is not deployed anywhere, so this name is the repo's and only loading is checked.
 EXERCISE_RULES = {
     "wazuh-ssh-bruteforce-then-success.xml": "detections/wazuh-ssh-bruteforce-then-success.xml",
 }
-CONTROL_WITHOUT = "ssh-bruteforce.xml"  # M6: the file that holds 100002
+CONTROL_WITHOUT = HOLDER  # M6
 
 LEVELS = {"5710": 5, "5712": 10, "5715": 3, "5760": 5, "5763": 10, "40112": 12,
           "100002": 10, "100003": 5, "100004": 10}
@@ -73,24 +83,40 @@ def accepted(ip, port):
     return f"Accepted password for deploy from {ip} port {port} ssh2"
 
 
-def server_cases():
-    """(name, input lines, expected (rule id, level) per line)."""
-    ip = "203.0.113.45"
-    n1 = [sshd(i, failed("deploy", ip, 40000 + i)) for i in range(4)]
-    n1.append(sshd(9, accepted(ip, 40009)))
-    n2 = [sshd(i, failed("deploy", f"198.51.100.{10 + i}", 41000 + i)) for i in range(5)]
-    n2.append(sshd(9, accepted("198.51.100.10", 41009)))
-    n3 = [sshd(i, failed(f"invalid user guest{i}", ip, 42000 + i)) for i in range(5)]
-    l1 = [sshd(i, failed("invalid user lab-demo", "203.0.113.9", 43000 + i)) for i in range(5)]
+def before_fix_cases():
+    """Observed on the real server on 2026-12-31, with the old file name."""
     return [
-        # Observed on the real server.
         ("M1", runbook_lines("M1"), expect(*["5760"] * 4, "100002", "5715")),
         ("S1", runbook_lines("S1"), expect(*["5710"] * 7, "5712", "40112")),
         ("M5", runbook_lines("M5"), expect(*["5760"] * 4, "100002", *["5760"] * 3, "5715")),
-        # Benign or out of scope: 100002 and 100004 must not fire.
+    ]
+
+
+def server_cases():
+    """(name, input lines, expected (rule id, level) per line), with the fix."""
+    ip = "203.0.113.45"
+    five = [sshd(i, failed("deploy", ip, 40000 + i)) for i in range(5)]
+    twelve = [sshd(i, failed("deploy", ip, 40000 + i)) for i in range(12)]
+    n1 = five[:4] + [sshd(9, accepted(ip, 40009))]
+    n2 = [sshd(i, failed("deploy", f"198.51.100.{10 + i}", 41000 + i)) for i in range(5)]
+    n2.append(sshd(9, accepted("198.51.100.10", 41009)))
+    n3 = [sshd(i, failed(f"invalid user guest{i}", ip, 42000 + i)) for i in range(5)]
+    n4 = five + [sshd(9, accepted("198.51.100.7", 40009))]
+    l1 = [sshd(i, failed("invalid user lab-demo", "203.0.113.9", 43000 + i)) for i in range(5)]
+    return [
+        # Expected after the fix; not yet run on the real server. In M1 and M5 the last
+        # line was 5715 before it (before_fix_cases).
+        ("M1", runbook_lines("M1"), expect(*["5760"] * 4, "100002", "40112")),
+        ("S1", runbook_lines("S1"), expect(*["5710"] * 7, "5712", "40112")),
+        ("M5", runbook_lines("M5"), expect(*["5760"] * 4, "100002", *["5760"] * 3, "40112")),
+        # 100002 fires every five failures; stock 5763 still does not fire.
+        ("F12-twelve-failures", twelve + [sshd(19, accepted(ip, 40019))],
+         expect(*(["5760"] * 4 + ["100002"]) * 2, "5760", "5760", "40112")),
+        # Benign or out of scope: no compromise alert.
         ("N1-four-failures", n1, expect(*["5760"] * 4, "5715")),
         ("N2-five-sources", n2, expect(*["5760"] * 5, "5715")),
         ("N3-unknown-users", n3, expect(*["5710"] * 5)),
+        ("N4-success-from-another-address", n4, expect(*["5760"] * 4, "100002", "5715")),
         # Live demo rules, as lab/dashboard/install.sh expects them.
         ("L1-demo-users", l1, expect(*["100003"] * 4, "100004")),
     ]
@@ -264,21 +290,23 @@ def repo_files(manifest):
 
 def edit(old, new):
     def apply(files):
-        text = files["ssh-bruteforce.xml"]
+        text = files[HOLDER]
         if text.count(old) != 1:
             raise ValueError(f"mutant text {old!r} is not unique in the 100002 rule file")
-        return {**files, "ssh-bruteforce.xml": text.replace(old, new)}
+        return {**files, HOLDER: text.replace(old, new)}
     return apply
 
 
 def drop(files):
-    return {name: text for name, text in files.items() if name != "ssh-bruteforce.xml"}
+    return {name: text for name, text in files.items() if name != HOLDER}
 
 
-def rename(files):
-    # Between 0095-sshd_rules.xml and 0280-attack_rules.xml.
-    return {("0100-ssh-bruteforce.xml" if name == "ssh-bruteforce.xml" else name): text
-            for name, text in files.items()}
+def old_name(files):
+    return {(OLD_HOLDER if name == HOLDER else name): text for name, text in files.items()}
+
+
+def leftover(files):
+    return {**files, OLD_HOLDER: files[HOLDER]}
 
 
 # (name, change, (finding kind, text the finding must contain))
@@ -294,8 +322,13 @@ MUTANTS = [
     ("same_source_ip removed",
      edit("<same_source_ip />", ""), ("mismatch", "N2-five-sources line 5: expected 5760/5, got 100002/10")),
     ("rule file not loaded", drop, ("mismatch", "M1 line 5: expected 100002/10, got 5760/5")),
-    ("malformed XML", edit("</rule>", ""), ("load-error", "ssh-bruteforce.xml")),
-    ("file renamed, load order changes", rename, ("mismatch", "M1 line 6: expected 5715/3, got 40112/12")),
+    ("malformed XML", edit("</rule>", ""), ("load-error", HOLDER)),
+    ("authentication_failures group removed",
+     edit("<group>authentication_failures,</group>", ""),
+     ("mismatch", "M1 line 6: expected 40112/12, got 5715/3")),
+    ("old file name restored, M1", old_name, ("mismatch", "M1 line 6: expected 40112/12, got 5715/3")),
+    ("old file name restored, M5", old_name, ("mismatch", "M5 line 9: expected 40112/12, got 5715/3")),
+    ("old file left beside the new one", leftover, ("load-warning", "'100002' is duplicated")),
 ]
 
 
@@ -325,7 +358,9 @@ def main(argv=None):
     server = repo_files(SERVER_RULES)
     profiles = [
         ("stock image, no custom rules", {}, []),
-        ("server rules", server, server_cases()),
+        ("before the fix: old file name, as observed on the server",
+         repo_files(BEFORE_FIX_RULES), before_fix_cases()),
+        ("server rules, with the fix", server, server_cases()),
         ("control without 100002",
          {name: text for name, text in server.items() if name != CONTROL_WITHOUT}, control_cases()),
         ("server rules plus exercise 100005 (load only)",

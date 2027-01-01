@@ -146,7 +146,7 @@ class EvidenceSupportsDecisionTest(unittest.TestCase):
 
 
 class DeployedFileNameTest(unittest.TestCase):
-    SERVER_NAME = re.compile(r"(?<!wazuh-)\bssh-bruteforce\.xml")
+    SERVER_NAME = re.compile(r"(?<![\w-])ssh-bruteforce\.xml")
 
     def test_docs_name_the_file_deployed_on_the_server(self):
         evidence = EVIDENCE.read_text(encoding="utf-8")
@@ -162,6 +162,19 @@ class DeployedFileNameTest(unittest.TestCase):
                 self.assertRegex(path.read_text(encoding="utf-8"), self.SERVER_NAME)
 
 
+class FixIsNotCalledDeployedTest(unittest.TestCase):
+    def test_docs_name_the_file_to_install_and_say_it_is_not_deployed(self):
+        for path in (
+            ROOT / "README.md",
+            ROOT / "detections" / "README.md",
+            ROOT / "docs" / "deploy-100002-load-order.md",
+        ):
+            with self.subTest(path.name):
+                text = " ".join(path.read_text(encoding="utf-8").replace("*", "").split())
+                self.assertIn("0279-ssh-bruteforce.xml", text)
+                self.assertRegex(text, r"(?i)not (yet )?(deployed|run) on the server")
+
+
 class OldClaimStaysOutTest(unittest.TestCase):
     def test_docs_do_not_make_the_old_claim(self):
         found = {
@@ -172,7 +185,8 @@ class OldClaimStaysOutTest(unittest.TestCase):
     def test_detections_readme_records_the_gap(self):
         text = (ROOT / "detections" / "README.md").read_text(encoding="utf-8")
         flat = " ".join(text.replace("*", "").split())
-        self.assertIn("A success after only `100002` raises no compromise alert", flat)
+        self.assertIn("on `srv-npc` a success after only `100002` still raises no compromise alert", flat)
+        self.assertIn("not yet deployed on the server", flat)
         self.assertNotIn("Decision: on hold", flat)
 
     def test_docs_no_longer_call_m5_untested(self):

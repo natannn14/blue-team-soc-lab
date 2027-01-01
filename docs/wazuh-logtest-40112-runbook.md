@@ -1,5 +1,10 @@
 # Runbook: does stock rule `40112` fire after custom rule `100002`?
 
+> **Results below are from before the fix**, with the file named `ssh-bruteforce.xml`. The
+> repo now installs it as `0279-ssh-bruteforce.xml`, which changes the success line of `M1`
+> and `M5` to `40112` on the CI engine; not yet deployed on the server
+> ([steps](deploy-100002-load-order.md)).
+
 **Status: `M1`, `S1` and `M5` run on 2026-12-31**, on the direct install on `srv-npc`, manager
 active. All three matched the prediction ([filtered output](../evidence/phase6-wazuh-logtest-40112.txt)).
 P1, P3 (which rules exist) and the override half of P5 were reported afterwards. P2, P4, the
@@ -411,9 +416,10 @@ decoding of this host's real log format, or active response.
 
 **Note on `100005`.** It uses `if_matched_sid` 100002, which is only linked if `100002` is
 already loaded, and load order depends on the file name. With this repo's file names,
-`wazuh-ssh-bruteforce-then-success.xml` sorts **before** `wazuh-ssh-bruteforce.xml`, so by
-the source it would never match. On `srv-npc` the file of `100002` is `ssh-bruteforce.xml`,
-which the repo name of `100005` sorts **after**, so that reason does not hold there. The
+`wazuh-ssh-bruteforce-then-success.xml` sorts **before** `wazuh-ssh-bruteforce.xml`, so next
+to a file with that repo name it would never match, by the source. On `srv-npc` the file of
+`100002` is `ssh-bruteforce.xml` (to become `0279-ssh-bruteforce.xml`); the repo name of
+`100005` sorts **after** both, so that reason does not hold there. The
 repo and deployed names differ; check the names on the target before deploying anything.
 `100005` is still untested and not deployed.
 

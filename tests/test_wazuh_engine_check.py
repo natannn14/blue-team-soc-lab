@@ -112,14 +112,32 @@ class MutantVerdictTest(unittest.TestCase):
 
 
 class CasesMatchTheEvidenceTest(unittest.TestCase):
-    def test_observed_cases_expect_what_the_real_server_returned(self):
+    def test_before_fix_cases_expect_what_the_real_server_returned(self):
         observed = parse_evidence(EVIDENCE.read_text(encoding="utf-8"))
-        cases = {name: (lines, expected) for name, lines, expected in check.server_cases()}
+        cases = {name: (lines, expected) for name, lines, expected in check.before_fix_cases()}
+        self.assertEqual(sorted(cases), sorted(observed))
         for name, rows in observed.items():
             with self.subTest(name):
                 lines, expected = cases[name]
                 self.assertEqual(lines, [row[0] for row in rows])
                 self.assertEqual([rule for rule, _ in expected], [row[1] for row in rows])
+
+    def test_the_fix_changes_only_the_success_line_of_m1_and_m5(self):
+        before = {name: (lines, expected) for name, lines, expected in check.before_fix_cases()}
+        after = {name: (lines, expected) for name, lines, expected in check.server_cases()}
+        for name, (lines, expected) in before.items():
+            with self.subTest(name):
+                self.assertEqual(after[name][0], lines)
+                if name == "S1":
+                    self.assertEqual(after[name][1], expected)
+                else:
+                    self.assertEqual(expected[-1], ("5715", 3))
+                    self.assertEqual(after[name][1], expected[:-1] + [("40112", 12)])
+
+    def test_the_100002_file_loads_before_stock_40112_only_with_the_fix(self):
+        # Files load by name; 0095 holds 5760 and 0280 holds 40112.
+        self.assertTrue("0095-sshd_rules.xml" < check.HOLDER < "0280-attack_rules.xml")
+        self.assertGreater(check.OLD_HOLDER, "0280-attack_rules.xml")
 
     def test_control_uses_the_m5_lines_without_the_100002_file(self):
         [(_, lines, _)] = check.control_cases()

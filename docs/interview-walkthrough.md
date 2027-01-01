@@ -45,15 +45,15 @@ succeeded.
 ## 4. What is still open (30 seconds)
 - The CVE assessment needs a real Trivy scan of the lab image and a
   rescan after the fix, pinned by digest.
-- "Login succeeded after a brute force" is a gap, and my own rule has a part
-  in it. With `wazuh-logtest` on my server, the stock `40112` fired after
-  Wazuh's own `5712`, but not after my custom `100002`. Then eight failures
-  for an existing user did not fire the stock `5763`, and the login after them
-  raised no compromise alert. By the source, lowering the threshold to 5 is
-  what keeps `5763` from counting to 8. A CI job runs the control on a throwaway
-  4.14.11 engine: without my rule, `5763` fires and then `40112`. It is not fixed. My
-  `100005` is an untested exercise, not the fix
-  (`docs/wazuh-logtest-40112-runbook.md`, cases `M5` and `M6`).
+- "Login succeeded after a brute force" was a gap that my own rule caused in
+  part. With `wazuh-logtest` on my server, the stock `40112` fired after Wazuh's
+  own `5712`, but not after my custom `100002`. By the source, rule files load by
+  name and `40112` only remembers rules loaded before it. Installing my file as
+  `0279-ssh-bruteforce.xml` fixes that in the repo and on the CI engine; it is not
+  yet deployed on the server. The alert is Wazuh's rule, not mine. The price: my
+  own five typos followed by the right password alert too. And stock `5763` still
+  does not fire for an existing user, because my rule keeps it from counting to 8
+  (`detections/README.md`, cases `M5` and `M6`).
 - The detection is lab-tested, not tuned on production traffic.
 
 ## 5. Questions I should be ready for

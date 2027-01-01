@@ -69,3 +69,7 @@ stock `5712` but not on a success after `100002`
 (`evidence/phase6-wazuh-logtest-40112.txt`). A success after only `100002` therefore
 raises no compromise alert. In a later run, eight failures for an existing user did
 not fire the stock `5763` with `100002` installed. See `detections/README.md`.
+
+**Later update:** the missing alert is fixed in the repo by the name the rule file is
+installed under, and checked on the CI engine; it is not yet deployed on the server
+(`docs/deploy-100002-load-order.md`).
