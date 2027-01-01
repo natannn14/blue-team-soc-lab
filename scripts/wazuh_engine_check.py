@@ -26,6 +26,9 @@ IMAGE = ("docker.io/wazuh/wazuh-manager@sha256:"
          "5294323d7623bc9e20a80f89332a9c8553e21e99fb31a69a91377fa2dec013d2")
 RULES_DIR = "/var/ossec/etc/rules"
 STOCK_LOCAL_RULES = "local_rules.xml"  # shipped by the image, left as it is
+# wazuh-db and analysisd ask for this many open files and log an ERROR if refused, as they
+# did with the default container limit of a GitHub runner.
+NOFILE = 458752
 
 # Manifest: file name installed on the manager -> file in this repo.
 # Both names were seen on the real server (evidence/phase6-wazuh-logtest-40112.txt).
@@ -141,7 +144,9 @@ def case_findings(name, lines, expected, returncode, output):
 
 
 def log_findings(log):
-    return [line.strip() for line in log.splitlines() if LOG_PROBLEM.search(line)]
+    """[(kind, line)] for every problem line of the engine's output."""
+    return [("load-warning" if "WARNING" in line else "load-error", line.strip())
+            for line in log.splitlines() if LOG_PROBLEM.search(line)]
 
 
 class Manager:
@@ -164,7 +169,8 @@ class Manager:
         return output
 
     def __enter__(self):
-        self.check("create", "--name", self.name, "--network", "none", "--entrypoint", "bash",
+        self.check("create", "--name", self.name, "--network", "none",
+                   "--ulimit", f"nofile={NOFILE}:{NOFILE}", "--entrypoint", "bash",
                    IMAGE, "/ci-entrypoint.sh", timeout=600)
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -217,7 +223,7 @@ def check_manager(engine, files, cases, show=False):
             if not manager.wait_ready():
                 problems = log_findings(manager.log())
                 if problems:
-                    return [("load-error", line) for line in problems]
+                    return problems
                 _, output = manager.run("logs", manager.name)
                 return [("infrastructure", f"manager stopped: {output.strip()[-2000:]}")]
             findings = []
@@ -242,12 +248,11 @@ def check_manager(engine, files, cases, show=False):
                 findings.append(("infrastructure", "the log does not say how many rules were loaded"))
             elif show:
                 print(f"  rules enabled: {enabled.group(1)}")
-            findings += [("load-warning" if " WARNING: " in line else "load-error", line)
-                         for line in log_findings(log)]
+            findings += log_findings(log)
             code, output = manager.run("exec", manager.name, "/var/ossec/bin/wazuh-analysisd", "-t")
             if code != 0:
                 findings.append(("load-error", f"analysisd -t exited {code}"))
-            findings += [("load-warning", line) for line in log_findings(output)]
+            findings += log_findings(output)
             return findings
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
         return [("infrastructure", str(error))]

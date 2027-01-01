@@ -88,9 +88,10 @@ class ParseLogtestTest(unittest.TestCase):
 class EngineLogTest(unittest.TestCase):
     def test_only_problem_lines_are_reported(self):
         info = "2027/01/01 00:00:00 wazuh-analysisd: INFO: Total rules enabled: '8458'"
-        for level in ("WARNING", "ERROR", "CRITICAL"):
+        for level, kind in (("WARNING", "load-warning"), ("ERROR", "load-error"),
+                            ("CRITICAL", "load-error")):
             line = f"2027/01/01 00:00:00 wazuh-analysisd: {level}: something"
-            self.assertEqual(check.log_findings(f"{info}\n{line}\n"), [line])
+            self.assertEqual(check.log_findings(f"{info}\n{line}\n"), [(kind, line)])
 
 
 class MutantVerdictTest(unittest.TestCase):
