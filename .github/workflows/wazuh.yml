@@ -1,0 +1,23 @@
+# Loads the repo's rules in a real Wazuh 4.14.11 analysisd and runs wazuh-logtest.
+# A failed image pull or a broken run must be red: no skips, no continue-on-error.
+name: Wazuh rules
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: wazuh-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  logtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Rules in a real analysisd, then broken rules that must fail
+        run: python scripts/wazuh_engine_check.py

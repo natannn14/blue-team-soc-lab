@@ -8,7 +8,7 @@ a rule without tuning notes is not ready for a real SOC.
 | :--- | :--- | :--- | :--- |
 | SSH brute-force (5 failures / 5 min / same IP) | T1110 Brute Force | **Deployed** on Wazuh 4.14.11 (2026-12-15), validated with `wazuh-logtest` and a live brute force: [report](../reports/phase4-siem-detection.md) | `wazuh-ssh-bruteforce.xml` |
 | SSH brute-force (Sigma) | T1110 Brute Force | `test` status, portable format; threshold checked against the sample log by a unit test | `sigma-ssh-bruteforce.yml` |
-| Login succeeded after a brute force (same IP, 10 min) | T1110 + T1078 | **Exercise, not deployed, not validated in Wazuh.** Wazuh ships a similar rule, `40112`, which did not fire after `100002` in a `wazuh-logtest` run; see the comparison below | `wazuh-ssh-bruteforce-then-success.xml` |
+| Login succeeded after a brute force (same IP, 10 min) | T1110 + T1078 | **Exercise, not deployed, not validated in Wazuh** (CI only checks that it loads). Wazuh ships a similar rule, `40112`, which did not fire after `100002` in a `wazuh-logtest` run; see the comparison below | `wazuh-ssh-bruteforce-then-success.xml` |
 
 ## What Wazuh already ships
 
@@ -37,7 +37,7 @@ Observed with `wazuh-logtest`
 - `M5`: eight failures for one existing user. The fifth ended as `100002`, the eighth as
   `5760` with `5763` tried and not matched, and the success as `5715`.
 
-Explained by the source, not by the run: Wazuh `v4.14.11` loads rule files by name, and
+Explained by the source, not by the server run: Wazuh `v4.14.11` loads rule files by name, and
 `40112` only remembers alerts of rules loaded before it, so `100002` comes too late. The
 manager reports `v4.14.11`, revision `rc2`, which is the stage the tag's own
 [`VERSION.json`](https://github.com/wazuh/wazuh/blob/v4.14.11/VERSION.json) states. An earlier version of this page chose the stock rule,
@@ -55,7 +55,8 @@ malicious IP list and controls `S2` to `S5`.
 `wazuh-ssh-bruteforce.xml` is deployed on that server as `ssh-bruteforce.xml`. With the
 repo names, `wazuh-ssh-bruteforce-then-success.xml` sorts before the `100002` file, so by
 the source `100005` would never match. Next to the server's `ssh-bruteforce.xml` it would
-sort after it, so that reason does not hold there. Neither case has been run.
+sort after it, so that reason does not hold there. CI loads it next to `ssh-bruteforce.xml`
+without a warning; whether it matches has not been run in either case.
 
 **Other gap:** `40112` needs a brute-force alert first. A login that succeeds *during*
 the failures, before the threshold, does not get it. Only the offline replay
@@ -70,18 +71,40 @@ an existing user from one address did not fire the stock `5763`, and the login t
 followed raised no compromise alert. The brute force itself was still alerted, by
 `100002` on the fifth failure.
 
-**Explained by the source, not proven:** `100002` is the cause. When it fires, it marks
+**Explained by the source:** `100002` is the cause. When it fires, it marks
 the most recent earlier `5760` alert with level 10, and the fifth failure is stored as
 `100002`, not as `5760`. `5763` (8 failures in 120 s, level 10) stops counting at an alert
 already marked with its level or higher, so it never collects enough, and the `40112` that
 would follow it never gets an alert to use. Unknown users go through `5710`/`5712`, which
 `100002` does not count.
 
-**Pending control** (case `M6` of the
-[runbook](../docs/wazuh-logtest-40112-runbook.md#case-m6-control-without-100002-pending)):
-the same lines on a manager without `100002`, on a throwaway manager or in CI, never by
-removing the rule from the server in use. Not tested either: more than eight failures,
-and active response. Changing the rule is a separate decision.
+**Control, run in CI** (case `M6` of the
+[runbook](../docs/wazuh-logtest-40112-runbook.md#case-m6-control-without-100002)): the `M5`
+lines on the stock `4.14.11` image without `100002` ended as `5760` seven times, then `5763`
+on the eighth failure, and `40112` on the success. With `100002` the same engine gave `5760`
+and `5715`. So on that engine the rule causes the difference. It was not run on the server,
+and the rule was never removed from it. Not tested either: more than eight failures, and
+active response. Changing the rule is a separate decision.
+
+## What CI checks
+
+`make wazuh-test` ([script](../scripts/wazuh_engine_check.py)) loads the repo's rules in a
+real `wazuh-analysisd` from the `wazuh/wazuh-manager:4.14.11` image, pinned by digest, and
+asserts the final rule and level of every line with `wazuh-logtest`. It fails on any warning
+or error while loading, and it also breaks the rules on purpose to show that the check
+notices. It needs docker or podman.
+
+The rule files are installed as `ssh-bruteforce.xml` and `soclab-live.xml`, the names seen
+on the server. That their content there equals the repo's is assumed: the full files were
+not reported. `100005` is not deployed, so it keeps its repo name and CI only checks that it
+loads.
+
+It proves what this engine does with these rules and these lines. It does **not** prove
+anything about the server's own files and configuration, agent delivery or active response,
+and it does not fix the gap. It does not catch every change either: with `timeframe` cut to
+one second, or with the `authentication_failures` group removed from `100002`, the check
+still passed when tried, because the test lines arrive at once and no asserted rule follows
+that group.
 
 ## SSH Brute-Force
 
@@ -131,4 +154,5 @@ must keep returning *possible compromise* for `scenario-compromise-auth.log`.
 Cases `M1`, `S1` and `M5` were run on 2026-12-31; the result is the decision above. The exact
 commands, controls and decision table are in the
 [`wazuh-logtest` runbook](../docs/wazuh-logtest-40112-runbook.md). It uses only read-only
-commands and `wazuh-logtest`. Still open: the control `M6`, and the unreported preconditions and `S2` to `S5`.
+commands and `wazuh-logtest`. The control `M6` runs [in CI](#what-ci-checks), not on the server. Still open: the unreported
+preconditions and `S2` to `S5`.
