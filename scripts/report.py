@@ -41,7 +41,7 @@ MAX_NAMES = 20
 # sshd lines about a refused attempt that are not "Failed password". A key-only
 # server logs only these. One attempt writes several, so they are never summed
 # into the threshold, but many of them must not look like a quiet log.
-REFUSED = re.compile(r"Invalid user |(?:Connection (?:closed|reset) by|Disconnected from) (?:invalid|authenticating) user ")
+REFUSED = re.compile(r"Invalid user |Failed |(?:Connection (?:closed|reset) by|Disconnected from) (?:invalid|authenticating) user ")
 
 COMPROMISED, ATTEMPTED, BELOW, UNREADABLE = "compromise", "attempt", "below", "unreadable"
 LABELS = {
@@ -66,10 +66,10 @@ ACTIONS = {
     COMPROMISED: (
         "Pergunte agora à pessoa dona da conta se foi ela quem fez esse login, nesse horário, desse endereço.",
         "Guarde uma cópia do log antes de mexer no servidor.",
-        "Se ninguém reconhecer o login: tire o servidor da rede (mantendo um acesso por console), "
+        "Se ninguém reconhecer o login, peça ajuda a quem administra o servidor, se não for você: tire o servidor da rede (mantendo um acesso por console), "
         "encerre as sessões, troque as senhas e revogue as chaves SSH.",
-        "Procure o que o invasor pode ter deixado: chaves em authorized_keys, usuários novos, tarefas agendadas. "
-        "Se não souber fazer isso, peça ajuda a quem saiba.",
+        "Procure o que o invasor pode ter deixado: chaves de acesso novas (arquivo ~/.ssh/authorized_keys de cada usuário), "
+        "usuários novos, tarefas agendadas.",
     ),
     ATTEMPTED: (
         "Bloqueie o endereço no firewall, ou use uma ferramenta como o fail2ban.",
@@ -189,7 +189,11 @@ def analyze(lines, known=()):
     elif attempts:
         kind = ATTEMPTED
         headline = (f"Alguém tentou adivinhar senhas ({plural(len(attempts), 'endereço passou', 'endereços passaram')} "
-                    "do limite), e nas linhas lidas não aparece login aceito desses endereços depois disso.")
+                    f"do limite de {demo.THRESHOLD} senhas erradas em 5 minutos), e nas linhas lidas não aparece login aceito "
+                    "desses endereços depois disso.")
+        ips = {s.ip for s in attempts}
+        if any(ip in ips for _, ip, _ in log.accepted):
+            headline += " Atenção: antes disso houve login aceito de um deles; confirme com a pessoa dona da conta."
     elif known_hits:
         kind = ATTEMPTED
         headline = ("Um endereço que você marcou como conhecido passou do limite de senhas erradas; "
@@ -211,8 +215,14 @@ def analyze(lines, known=()):
     refused = sum(bool(REFUSED.match(m)) for m in log.unread)
     if refused >= demo.THRESHOLD and kind in (BELOW, UNREADABLE):
         result.warnings.append(
-            f"Há {refused} linhas de tentativas recusadas (como “Invalid user”) que não entram na conta de senhas erradas. "
+            f"Há {refused} linhas de tentativas recusadas (como “Invalid user” ou chave recusada) que não entram na conta de senhas erradas. "
             "Isso pode ser um ataque, comum em servidor que só aceita chave. Não trate este resultado como tranquilo."
+        )
+    wrong = sum(len(s.events) for s in sources)
+    if kind == BELOW and wrong >= demo.THRESHOLD:
+        result.warnings.append(
+            f"No total foram {wrong} senhas erradas, de {plural(len(sources), 'endereço', 'endereços')}, sem nenhum passar do limite sozinho. "
+            "Pode ser erro comum ou um ataque lento ou dividido: confira a lista abaixo."
         )
     return result
 
@@ -270,7 +280,8 @@ def details_html(result):
                  for ip, user in order[:MAX_NAMES]]
         if len(order) > MAX_NAMES:
             texts.append(f"e mais {len(order) - MAX_NAMES} combinações de usuário e endereço")
-        out.append("<h3>Logins aceitos</h3>" + _items(texts))
+        out.append("<h3>Logins aceitos</h3><p>Confira se você reconhece cada um. Aparecer aqui não quer dizer que há problema.</p>"
+                   + _items(texts))
 
     not_sshd = log.lines - log.understood - len(log.unread)
     out.append("<h3>Quanto do arquivo foi entendido</h3>" + _items((

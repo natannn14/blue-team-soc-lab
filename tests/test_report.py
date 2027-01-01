@@ -47,6 +47,21 @@ class VerdictTest(unittest.TestCase):
             self.assertIn("20 linhas de tentativas recusadas", " ".join(report.analyze(lines).warnings))
         self.assertEqual(report.analyze(refused[:2] + [login]).warnings, [])
 
+    def test_refused_keys_and_spread_failures_are_never_quiet(self):
+        login = line(59, "Accepted publickey for ana from 192.0.2.5 port 1 ssh2: ED25519 SHA256:x")
+        keys = [line(i, f"Failed publickey for deploy from {IP} port 1 ssh2: ED25519 SHA256:a") for i in range(30)]
+        self.assertIn("30 linhas de tentativas recusadas", report.analyze(keys + [login]).warnings[0])
+        spread = [line(i, fail(ip=f"198.51.100.{i}")) for i in range(1, 41)]
+        result = report.analyze(spread)
+        self.assertEqual(result.kind, report.BELOW)
+        self.assertIn("40 senhas erradas, de 40 endereços", result.warnings[0])
+
+    def test_login_before_the_attempt_reaches_the_headline(self):
+        early = f"Dec  1 01:00:00 host sshd[1]: {ok()}"
+        attack = [line(i, fail()) for i in range(6)]
+        self.assertIn("antes disso houve login aceito", report.analyze([early] + attack).headline)
+        self.assertNotIn("antes disso", report.analyze(attack).headline)
+
     def test_log_written_by_a_real_openssh_10(self):
         # Debian 13 container, rsyslog, 6 wrong passwords then a login from localhost.
         result = report.analyze(report.read_log(ROOT / "tests" / "fixtures" / "debian13-real-sshd.txt"))
